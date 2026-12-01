@@ -10,13 +10,15 @@ from shutil import copy2
 from string import Template
 from textwrap import indent
 from urllib.parse import quote, urlsplit
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from markdown_it import MarkdownIt
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "docs/codelab.md"
+DRIVER = ROOT / "docs/codelab-driver.md"
+MISSIONS = ROOT / "docs/codelab-missions.md"
 ASSETS = ROOT / "codelab"
-GITHUB = "https://github.com/JeffinWithYa/qnx-pidog-port/blob/main/"
 TOPICS = {
     "1": ("Setup", "Flash QNX"),
     "2": ("Setup", "Connect over SSH"),
@@ -33,7 +35,10 @@ TOPICS = {
     "7": ("Multimedia", ""),
     "7.1": ("Multimedia", "Speaker and microphone"),
     "7.2": ("Multimedia", "Camera and QNX pulses"),
+    "7.3": ("Driver development", "Write an IMU driver"),
     "8": ("Capstone", "Touch-to-motion demo"),
+    "9": ("Agent missions", "Local survey agent"),
+    "10": ("Agent missions", "Two-robot handoff"),
 }
 MARKDOWN = MarkdownIt("commonmark").enable("table")
 
@@ -66,7 +71,7 @@ def rewrite_links(tokens):
         if not (ROOT / path).is_file():
             raise ValueError(f"broken codelab link: {path}")
         fragment = f"#{href.fragment}" if href.fragment else ""
-        token.attrSet("href", GITHUB + quote(path.as_posix()) + fragment)
+        token.attrSet("href", "source/" + quote(path.as_posix()) + fragment)
 
 
 def annotate_source_excerpts(tokens):
@@ -86,7 +91,7 @@ def annotate_source_excerpts(tokens):
             raise ValueError(f"codelab excerpt differs from {label}: {excerpt.splitlines()[:1]}")
         token.info = language
         token.attrSet("data-source", path.as_posix())
-        token.attrSet("data-source-url", GITHUB + quote(path.as_posix()))
+        token.attrSet("data-source-url", "source/" + quote(path.as_posix()))
 
 
 def render_markdown(text):
@@ -101,12 +106,16 @@ def render_markdown(text):
 
 def load_lessons():
     text = SOURCE.read_text(encoding="utf-8")
+    capstone = text.index("\n## 8. ")
+    text = (text[:capstone] + "\n" + DRIVER.read_text(encoding="utf-8").strip()
+            + "\n" + text[capstone:] + "\n" + MISSIONS.read_text(encoding="utf-8"))
     lines = text.splitlines(keepends=True)
     tokens = MARKDOWN.parse(text)
     headings = [(token.map, tokens[index + 1].content)
                 for index, token in enumerate(tokens)
                 if token.type == "heading_open" and token.tag in ("h1", "h2", "h3")
-                and token.level == 0]
+                and token.level == 0 and (token.tag == "h1" or
+                    re.match(r"^\d+(?:\.\d+)?\.? ", tokens[index + 1].content))]
     chapters = []
     for index, ((_, start), full_title) in enumerate(headings):
         end = headings[index + 1][0][0] if index + 1 < len(headings) else len(lines)
@@ -126,12 +135,14 @@ def load_lessons():
             pending = (slug(heading), body)
             continue
         aliases = []
+        if key == "2":
+            aliases.append("2-connect-over-ssh-and-copy-a-python-script")
         if pending:
             parent, lead = pending
             body = "\n\n".join(part for part in (lead, body) if part)
             aliases.append(parent)
             pending = None
-        module = "pwm.html" if key == "6" else ""
+        module = {"6": "pwm.html", "7.3": "imu-traces.html"}.get(key, "")
         lessons.append(Lesson(slug(heading), lesson_title, label, group, body, aliases, module))
     if seen != TOPICS.keys() or pending:
         raise ValueError("the web lesson map does not match the Markdown headings")
@@ -162,7 +173,7 @@ def render_lesson(index, lesson, summary):
     body = render_markdown(lesson.body)
     if lesson.module:
         exercise = (ASSETS / lesson.module).read_text(encoding="utf-8")
-        body = exercise + body
+        body = exercise + body if lesson.module == "pwm.html" else body + exercise
     return (f'<section class="lesson" id="{escape(lesson.anchor)}" data-lesson '
             f'data-title="{title}" aria-label="{title}">{aliases}{lead}'
             f'<div class="lesson-body">{body}</div></section>')
@@ -181,6 +192,32 @@ def build(output):
     (output / "index.html").write_text(page, encoding="utf-8", newline="\n")
     for filename in ("site.css", "site.js"):
         copy2(ASSETS / filename, output / filename)
+    # A learner can follow a source link or rebuild the labs without GitHub access.
+    sources = [ROOT / name for name in ("LICENSE", "Makefile", "README.md")]
+    suffixes = {".c", ".cpp", ".h", ".hpp", ".py", ".md", ".html", ".css", ".js",
+                ".xml", ".msg", ".conf", ".yml"}
+    named_sources = {"LICENSE", "UPSTREAM", "CMakeLists.txt", "requirements.txt"}
+    for directory in ("docs", "lab", "native", "qnx_pidog", "scripts", "tests",
+                      "codelab", ".github/workflows"):
+        for path in sorted((ROOT / directory).rglob("*")):
+            if (path.name in named_sources or path.suffix in suffixes) and path.is_file():
+                if not path.is_symlink() and not {"build", "install", "log"}.intersection(
+                    path.relative_to(ROOT).parts
+                ):
+                    sources.append(path)
+    with ZipFile(output / "pidog-lab-sources.zip", "w", compression=ZIP_DEFLATED) as workbook:
+        for source in sources:
+            path = source.relative_to(ROOT)
+            local = output / "source" / path
+            local.parent.mkdir(parents=True, exist_ok=True)
+            copy2(source, local)
+            workbook.write(source, path)
+    archive_path = output.parent / "pidog-cpp-codelab.zip"
+    with ZipFile(archive_path, "w", compression=ZIP_DEFLATED) as archive:
+        files = ["index.html", "site.css", "site.js", "pidog-lab-sources.zip"]
+        files.extend(Path("source") / source.relative_to(ROOT) for source in sources)
+        for path in files:
+            archive.write(output / path, path)
     print(f"Built {len(lessons)} lessons in {output}")
 
 

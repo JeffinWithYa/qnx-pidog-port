@@ -30,6 +30,11 @@ jobs:
       - run: python -m compileall -q lab qnx_pidog scripts tests
       - run: python lab/hello_qnx.py
       - run: python -m unittest discover -s tests -v
+      - name: Build and exercise the C++17 lab on the host
+        if: runner.os == 'Linux'
+        run: |
+          make test-native
+          python3 lab/driver/build.py --host-test
       - run: python scripts/prepare.py --output build/sim
       - run: python tests/check_bundle.py build/sim
       - name: Run the codelab peripheral probes

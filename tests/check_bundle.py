@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import os
+import socket
 import sys
 import tempfile
 from time import monotonic, sleep
@@ -15,12 +16,21 @@ def main():
         from pidog import Pidog
         from pidog.actions_dictionary import ActionDict
         from qnx_pidog.compat import action_names
+        from qnx_pidog.codelab_motion import motion_dog, serve
         from qnx_pidog.hat import configure
         from qnx_pidog.sim import SimTransport
         from qnx_pidog.transport import ROOT
 
         assert ROOT == bundle, "the integration test must import the staged port"
         assert (bundle / "LICENSE.sunfounder").is_file()
+        missions = bundle / "lab/missions"
+        for name in ("agent.py", "survey.cpp", "zero.conf", "ros2/fastdds-qnx.xml",
+                     "ros2/UPSTREAM", "ros2/LICENSE", "ros2/qnx_robot_mission/CMakeLists.txt",
+                     "ros2/qnx_robot_mission/msg/MissionStatus.msg",
+                     "ros2/qnx_robot_mission/src/mission_peer.cpp"):
+            assert (missions / name).is_file(), name
+        assert not any(part in {"__pycache__", "build", "log", "install"}
+                       for path in missions.rglob("*") for part in path.relative_to(missions).parts)
         Path(os.environ["PIDOG_CONFIG"]).write_text("tail_servo_offset_list = [2]\n", encoding="utf-8")
         bus = SimTransport()
         configure(bus)
@@ -70,6 +80,18 @@ def main():
             dog.close()
             dog.close()
         assert not any(group.thread.is_alive() for group in dog._motion.values())
+        # The C++ controller emits one byte per completed stage over a local socket.
+        # Exercise the real calibrated Python worker, with its hardware bus simulated.
+        configure(SimTransport())
+        controller, worker = socket.socketpair()
+        with controller, worker:
+            controller.settimeout(2)
+            controller.sendall(b"PFFLS")
+            staged_dog = motion_dog()
+            assert not hasattr(staged_dog, "_sonar_stop")
+            serve(worker, staged_dog)
+            assert b"".join(controller.recv(1) for _ in range(5)) == b"PFFLS"
+            assert staged_dog._closed
     print("Validated upstream motion, pose, calibration, touch, sonar, IMU, RGB and audio routing.")
 
 

@@ -108,7 +108,7 @@ next.addEventListener("click", () => {
   }
   const remaining = lessons.length - completed.size;
   finishNotice.textContent = remaining
-    ? "Capstone completed. " + remaining + (remaining === 1 ? " lesson remains." : " lessons remain.")
+    ? "Final lesson completed. " + remaining + (remaining === 1 ? " lesson remains." : " lessons remain.")
     : "Codelab completed. All " + lessons.length + " lessons are marked complete.";
   finishNotice.hidden = false;
   finishNotice.scrollIntoView({ block: "nearest" });
@@ -134,7 +134,7 @@ function selectText(code) {
 
 function addCopyButtons() {
   const languages = { sh: "Shell", bat: "Command Prompt", sshconfig: "SSH config", text: "Output",
-    python: "Python", c: "C" };
+    python: "Python", c: "C", cpp: "C++", xml: "XML" };
   for (const code of document.querySelectorAll(".lesson-body pre > code")) {
     const pre = code.parentElement;
     const wrapper = document.createElement("div");

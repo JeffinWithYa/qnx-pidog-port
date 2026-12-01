@@ -6,10 +6,14 @@ presets. QNX resource managers handle I²C and SPI. The target image's
 `rpi_gpio` module handles the touch pads, ultrasonic trigger and echo, and the
 sound module's ready line.
 
-The [browser codelab](https://jeffinwithya.github.io/qnx-pidog-port/) starts with
-flashing QNX and deploying a first script, then follows each peripheral to its
-QNX driver. GitHub Pages builds it from the [Markdown source](docs/codelab.md).
-The [hardware compatibility matrix](docs/compatibility.md) tracks target coverage.
+The C++ codelab starts with flashing QNX and deploying an AArch64 executable.
+Follow each peripheral from wire bytes to a QNX client, build an IMU resource
+manager, and combine touch, range and calibrated motion. The last two lessons
+run a local survey agent and coordinate a handoff with PiCar using ROS 2 Jazzy.
+The [course source](docs/codelab.md), [driver workshop](docs/codelab-driver.md)
+and [agent missions](docs/codelab-missions.md) build into one browser course.
+The [hardware compatibility matrix](docs/compatibility.md) records what ran
+on the board. See [Preview the codelab](#preview-the-codelab) to open it offline.
 
 ## Build
 
@@ -23,7 +27,7 @@ git clone https://github.com/JeffinWithYa/qnx-pidog-port.git
 cd qnx-pidog-port
 source ~/qnx800/qnxsdp-env.sh
 make
-python3 scripts/prepare.py --native build/libpidog-qnx.so --archive build/pidog-qnx.tar
+python3 scripts/prepare.py --native build/libpidog-qnx.so --controller build/pidog-native --archive build/pidog-qnx.tar
 ```
 
 On Windows, run `%USERPROFILE%\qnx800\qnxsdp-env.bat` from Command Prompt.
@@ -41,6 +45,8 @@ scp build/pidog-qnx.tar qnxuser@qnxpi.local:
 ssh qnxuser@qnxpi.local
 tar -xf pidog-qnx.tar
 cd pidog-qnx
+./pidog-native capstone --blocked
+./pidog-native --hardware imu
 python3 -m qnx_pidog --hardware doctor
 python3 -m qnx_pidog action
 ```
@@ -100,8 +106,11 @@ python3 scripts/build_codelab.py
 python3 -m http.server 8765 --directory build/codelab
 ```
 
-Open `http://localhost:8765`. Edit the [lesson text](docs/codelab.md)
-and run the build again to see your changes.
+Open `http://localhost:8765`, or open `build/codelab/index.html` directly.
+Share `build/pidog-cpp-codelab.zip` for offline use. Extract it before opening
+`index.html`. It includes the source, editable driver starter, simulator and
+ROS 2 package. The QNX SDP, upstream motion bundle, target packages and model
+weights are separate prerequisites for the exercises that use them.
 
 ## License
 

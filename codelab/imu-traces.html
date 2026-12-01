@@ -1,0 +1,16 @@
+<section class="pwm-tool" aria-labelledby="imu-traces-title">
+  <h3 id="imu-traces-title">Which layer answered?</h3>
+  <p>For each trace, predict what the client receives and how many register reads the service will issue. Expand the trace to check your reasoning.</p>
+  <details>
+    <summary>The client reserves 13 bytes for a 14-byte sample</summary>
+    <p><strong>Zero register reads.</strong> The device handler checks the reply capacity first and returns <code>EMSGSIZE</code>. The service can answer the next client immediately. Reproduce this trace with <code>imu-client --short</code>.</p>
+  </details>
+  <details>
+    <summary>Register <code>0x0f</code> reads successfully and contains <code>0x60</code></summary>
+    <p><strong>One register read.</strong> The bus completed its transfer. The SH3001 protocol code expected <code>0x61</code>, so it returns <code>ENODEV</code> and skips the axis block. Find this case in <code>test_sensor.cpp</code>.</p>
+  </details>
+  <details>
+    <summary>The chip ID matches, then the 12-byte transaction returns <code>EIO</code></summary>
+    <p><strong>Two register reads attempted.</strong> The service propagates <code>EIO</code> from the I²C manager. It sends the error to the client before assembling a sample, so the client prints no axes. Find the failure injected at register <code>0x00</code> in the host test.</p>
+  </details>
+</section>

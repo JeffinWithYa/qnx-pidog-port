@@ -153,7 +153,8 @@ def remove_overridden_methods(path):
                     encoding="utf-8", newline="\n")
 
 
-def prepare(output, upstream=None, native=None, archive=None, ffmpeg=None, camera=None):
+def prepare(output, upstream=None, native=None, archive=None, ffmpeg=None, camera=None,
+            controller=None):
     output = output.resolve()
     if output.exists():
         raise FileExistsError(f"output already exists: {output}")
@@ -174,10 +175,25 @@ def prepare(output, upstream=None, native=None, archive=None, ffmpeg=None, camer
         shutil.copy2(ROOT / "LICENSE", stage / "LICENSE")
         shutil.copytree(ROOT / "qnx_pidog", stage / "qnx_pidog",
                         ignore=shutil.ignore_patterns("__pycache__"))
+        missions = ROOT / "lab" / "missions"
+        for source in missions.rglob("*"):
+            relative = source.relative_to(missions)
+            if any(part in {"__pycache__", "build", "install", "log"} for part in relative.parts):
+                continue
+            if not source.is_file() or not (source.suffix in {".py", ".cpp", ".conf", ".xml", ".msg"}
+                                             or source.name in {"CMakeLists.txt", "UPSTREAM", "LICENSE"}):
+                continue
+            target = stage / "lab" / "missions" / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target)
         (stage / "UPSTREAM").write_text(f"{UPSTREAM_URL}\n{UPSTREAM_REV}\n", encoding="utf-8")
         integrate(stage)
         if native:
             shutil.copy2(native, stage / "libpidog-qnx.so")
+        if controller:
+            target = stage / "pidog-native"
+            shutil.copy2(controller, target)
+            target.chmod(0o755)
         if camera:
             shutil.copy2(camera, stage / "pidog-snapshot")
         if ffmpeg:
@@ -190,8 +206,14 @@ def prepare(output, upstream=None, native=None, archive=None, ffmpeg=None, camer
         with tempfile.NamedTemporaryFile(dir=archive.parent, delete=False) as file:
             temporary_archive = Path(file.name)
         try:
+            def executable_mode(entry):
+                # Windows cannot represent Unix execute bits in the staging directory.
+                if entry.name in {"pidog-qnx/pidog-native", "pidog-qnx/pidog-snapshot"}:
+                    entry.mode = 0o755
+                return entry
+
             with tarfile.open(temporary_archive, "w") as bundle:
-                bundle.add(output, arcname="pidog-qnx")
+                bundle.add(output, arcname="pidog-qnx", filter=executable_mode)
             os.replace(temporary_archive, archive)
         finally:
             temporary_archive.unlink(missing_ok=True)
@@ -206,8 +228,10 @@ def main():
     parser.add_argument("--archive", type=Path, help="write an uncompressed deployment tar")
     parser.add_argument("--ffmpeg", help="convert the upstream MP3 sounds to WAV on the host")
     parser.add_argument("--camera", type=Path, help="QNX pidog-snapshot executable to include")
+    parser.add_argument("--controller", type=Path, help="QNX pidog-native codelab executable")
     args = parser.parse_args()
-    print(prepare(args.output, args.upstream, args.native, args.archive, args.ffmpeg, args.camera))
+    print(prepare(args.output, args.upstream, args.native, args.archive, args.ffmpeg, args.camera,
+                  args.controller))
 
 
 if __name__ == "__main__":

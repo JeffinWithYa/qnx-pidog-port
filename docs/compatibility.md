@@ -15,8 +15,8 @@ SDP 8.0 with the GCC 12.2 AArch64 target.
 | Eleven chest LEDs | Upstream RGB driver and animations through QNX I²C at `0x74` | A two-second animation completed successfully on QNX. |
 | Sound direction | Six-byte SPI transfer on CE0 and ready/reset on BCM GPIO 6 | QNX read a ready event and a bearing payload of `000000009600`, which decodes to 10°. Physical direction accuracy needs a controlled test. |
 | Battery | Robot HAT A4 ADC, including two single-byte reads | QNX measured approximately 8.37 V during bring-up. |
-| Speaker, sound effects, microphone | `mmrplay` for WAV/AAC, optional FFmpeg for MP3 and volume, `arecord` for WAV capture | CLI and tone generation tested on host. ALSA enumerated no playback or capture hardware on this target image. |
-| Camera | Optional QNX Sensor Framework PPM snapshot client | The target image listed only its simulated and playback units. Camera helper requires Sensor Framework development headers. Stock OV5647 capture remains open. |
+| Speaker, sound effects, microphone | `mmrplay` for WAV/AAC, optional FFmpeg for MP3 and volume, `arecord` for WAV capture | C++ chime generated 3200 mono PCM frames on the PiDog. Both playback and capture hardware lists were empty during the course check. |
+| Camera | Optional QNX Sensor Framework PPM snapshot client | The cross-built client captured a 1280×720 RGB test pattern (unit 1) on the PiDog. Unit 2 was playback. The physical OV5647 camera was verified separately on PiCar. |
 | Face and ball tracking, stock mobile app, voice assistants | External Vilib, SunFounder Controller and Robot HAT voice examples | These upstream integrations remain open on QNX. |
 
 ## Device selection
@@ -39,7 +39,7 @@ SDP 8.0 with the GCC 12.2 AArch64 target.
 The [SunFounder camera module](https://docs.sunfounder.com/projects/pidog/en/latest/_shared/component/cpn_camera_module.html)
 uses OV5647. QNX documents the IMX708 Camera Module 3 and supported USB camera
 configurations for the Pi. Stock OV5647 capture requires a compatible QNX camera
-driver for the Raspberry Pi CSI and Sensor Framework stack. See the
+driver for the Raspberry Pi CSI and Sensor Framework stack. The [companion PiCar port](https://github.com/JeffinWithYa/qnx-picar-port/tree/8f1aa4970e4c3d8296b2f59dd890853456da32ac/native) implements that driver for a Pi 5. The PiDog bench image enumerated its pattern and playback units. See the
 [QNX Quick Start image camera and audio documentation](https://qnx.com/developers/docs/qnxeverywhere/com.qnx.doc.target_images/topic/qsti/next-steps.html).
 
 With the SDP Sensor Framework development package installed, build the

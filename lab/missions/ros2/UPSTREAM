@@ -1,0 +1,7 @@
+The ROS 2 package and UDPv4 profile are a source snapshot from the PiCar course.
+Repository: https://github.com/JeffinWithYa/qnx-picar-port
+Revision: 8f1aa4970e4c3d8296b2f59dd890853456da32ac
+Source directory: ros2/
+License: MIT (see LICENSE)
+
+Keep the MissionStatus message and QoS in sync on both boards when updating.
