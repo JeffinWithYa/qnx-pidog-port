@@ -1,0 +1,31 @@
+name: QNX 8 cross-build
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  aarch64:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, linux, qnx-sdp-8]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Cross-compile the QNX transport library
+        shell: bash
+        env:
+          PIDOG_QNX_ENV: ${{ vars.QNX_SDP_ENV }}
+        run: |
+          source "${PIDOG_QNX_ENV:-$HOME/qnx800/qnxsdp-env.sh}"
+          make
+          test -s build/libpidog-qnx.so
+      - name: Verify the upstream revision can be staged
+        run: python3 scripts/prepare.py --native build/libpidog-qnx.so --output build/qnx-bundle
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: qnx8-aarch64-transport
+          path: build/libpidog-qnx.so
+          if-no-files-found: error

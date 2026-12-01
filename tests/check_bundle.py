@@ -1,0 +1,77 @@
+"""Integration checks against a staged copy of the real upstream package."""
+
+from pathlib import Path
+import os
+import sys
+import tempfile
+from time import monotonic, sleep
+
+
+def main():
+    bundle = Path(sys.argv[1]).resolve()
+    sys.path.insert(0, str(bundle))
+    with tempfile.TemporaryDirectory() as directory:
+        os.environ["PIDOG_CONFIG"] = str(Path(directory) / "pidog.conf")
+        from pidog import Pidog
+        from pidog.actions_dictionary import ActionDict
+        from qnx_pidog.compat import action_names
+        from qnx_pidog.hat import configure
+        from qnx_pidog.sim import SimTransport
+        from qnx_pidog.transport import ROOT
+
+        assert ROOT == bundle, "the integration test must import the staged port"
+        assert (bundle / "LICENSE.sunfounder").is_file()
+        Path(os.environ["PIDOG_CONFIG"]).write_text("tail_servo_offset_list = [2]\n", encoding="utf-8")
+        bus = SimTransport()
+        configure(bus)
+        dog = Pidog()
+        try:
+            assert dog.tail.offset == [2.0]
+            actions = action_names(ActionDict)
+            assert len(actions) == 21, actions
+            widths = {"legs": 8, "head": 3, "tail": 1}
+            for name in actions:
+                frames, group = dog.actions_dict[name]
+                assert frames and all(len(frame) == widths[group] for frame in frames), name
+            dog.do_action("turn_left", speed=100)
+            dog.head_move([[25, 0, 10]], speed=90)
+            dog.do_action("wag tail", speed=90)
+            dog.wait_all_done()
+            for register in (0x22, 0x24, 0x29):
+                assert any(op == "send" and args[0] == 0x14 and args[1][0] == register
+                           for op, *args in bus.transactions), hex(register)
+            dog.set_legs([(-15, 95), (-15, 95), (5, 90), (5, 90)])
+            dog.set_rpy(roll=3, pitch=2, yaw=-2)
+            original_roll = dog.rpy[0]
+            dog.set_rpy(yaw=0)
+            assert dog.rpy[0] == original_roll
+            assert len(dog.pose2legs_angle()) == 8
+            dog.set_tail_offset([3])
+            assert dog.tail.offset == [3.0]
+            assert dog.tail.db.get("tail_servo_offset_list") == "[3.0]"
+            assert dog.imu._sh3001_getimudata()[0][0] == -16384
+            assert dog.read_distance() == 42
+            bus.write_pin(27, False)
+            assert dog.dual_touch.read() == "L"
+            bus.write_pin(27, True)
+            bus.write_pin(22, False)
+            assert dog.dual_touch.read() == "LS"
+            dog.rgb_strip.set_mode("monochromatic", "cyan", 1, 0.25)
+            until = monotonic() + 1
+            while monotonic() < until:
+                if any(op == "send" and args[0] == 0x74 and len(args[1]) > 2
+                       for op, *args in bus.transactions):
+                    break
+                sleep(0.02)
+            else:
+                raise AssertionError("RGB frame was not sent")
+            assert dog.speak_block("angry")
+        finally:
+            dog.close()
+            dog.close()
+        assert not any(group.thread.is_alive() for group in dog._motion.values())
+    print("Validated upstream motion, pose, calibration, touch, sonar, IMU, RGB and audio routing.")
+
+
+if __name__ == "__main__":
+    main()

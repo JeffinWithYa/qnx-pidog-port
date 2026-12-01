@@ -1,0 +1,19 @@
+<section class="pwm-tool" aria-labelledby="pwm-tool-title">
+  <div>
+    <h3 id="pwm-tool-title">Explore a 50 Hz servo signal</h3>
+    <p>Change the target angle to see the tail servo's pulse width and the three bytes sent to the Robot HAT.</p>
+  </div>
+  <div class="pwm-controls">
+    <label for="servo-angle">Target angle</label>
+    <output id="angle-value" for="servo-angle">0°</output>
+    <input id="servo-angle" type="range" min="-90" max="90" value="0" step="1">
+    <div class="range-labels" aria-hidden="true"><span>−90°</span><span>0°</span><span>90°</span></div>
+  </div>
+  <div class="waveform" id="waveform" aria-hidden="true"><div class="pulse"></div></div>
+  <div class="wave-labels" aria-hidden="true"><span>0 ms</span><span>20 ms</span></div>
+  <dl class="pwm-results">
+    <div><dt>Pulse width</dt><dd><output id="pulse-value" for="servo-angle">1,500 µs</output></dd></div>
+    <div><dt>Timer ticks</dt><dd><output id="tick-value" for="servo-angle">307</output></dd></div>
+    <div><dt>P9 wire bytes</dt><dd><output id="packet-value" for="servo-angle">29 01 33</output></dd></div>
+  </dl>
+</section>

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A hands-on codelab for flashing QNX 8.0, deploying software, and tracing the SunFounder PiDog's peripherals.">
+  <meta name="theme-color" content="#172826">
+  <title>PiDog QNX Codelab</title>
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#lesson-content">Skip to lesson</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="wordmark" href="#overview"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span> PiDog <span>Codelab</span></a>
+      <span class="target-label">QNX 8.0 <span aria-hidden="true">/</span> Raspberry Pi 5</span>
+      <a class="source-link" href="https://github.com/JeffinWithYa/qnx-pidog-port">View source</a>
+    </div>
+  </header>
+  <div class="workspace" id="workspace">
+    <aside class="sidebar" aria-label="Codelab outline">
+      <div class="sidebar-summary">
+        <button class="outline-toggle" type="button" aria-controls="outline" aria-expanded="false" hidden>Lessons</button>
+        <div class="progress-summary">
+          <span class="desktop-label">Your progress</span>
+          <span id="progress-label" role="status">0 of $total complete</span>
+        </div>
+        <progress id="lesson-progress" value="0" max="$total" aria-label="Lessons completed"></progress>
+      </div>
+      <nav id="outline" aria-label="Lessons">$navigation</nav>
+    </aside>
+    <main id="lesson-content" tabindex="-1">
+      $lessons
+      <noscript><p>All lessons are shown below the outline. Enable JavaScript for the step controls, clipboard and PWM exercise.</p></noscript>
+      <div class="pager" aria-label="Lesson navigation" hidden>
+        <button class="button secondary" id="previous" type="button">Previous</button>
+        <span class="page-position" id="page-position"></span>
+        <button class="button primary" id="next" type="button">Next lesson</button>
+      </div>
+      <p class="finish-notice" id="finish-notice" role="status" hidden></p>
+      <p class="sr-only" id="copy-result" role="status"></p>
+    </main>
+  </div>
+  <footer class="site-footer">
+    <span>PiDog QNX port</span>
+    <a href="https://github.com/JeffinWithYa/qnx-pidog-port/blob/main/docs/codelab.md">Markdown source</a>
+    <a href="https://github.com/JeffinWithYa/qnx-pidog-port/blob/main/docs/compatibility.md">Compatibility</a>
+  </footer>
+</body>
+</html>
