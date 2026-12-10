@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 960 520" role="img" aria-labelledby="title desc">
+  <title id="title">PiDog sound-direction module, hidden under the Pi, and the bearing it reports</title>
+  <desc id="desc">The sound module has three microphones and sits on the body plate with the Raspberry Pi mounted above it, so assembled photos hide the board. A clap makes BUSY on GPIO 6 go low. The Pi then reads six SPI bytes. Bytes 4 and 5 are the raw angle, and the body bearing is 520 minus that angle, modulo 360. Zero degrees is ahead of the dog and 90 degrees is to its right.</desc>
+  <defs>
+    <style>
+      text { font-family: "Segoe UI", system-ui, sans-serif; fill: #17342c; }
+      .title { font-size: 20px; font-weight: 700; }
+      .line { font-size: 16px; fill: #3e564b; }
+      .small { font-size: 14px; fill: #3e564b; }
+      .label { font-size: 15px; font-weight: 700; }
+    </style>
+  </defs>
+  <rect width="960" height="520" fill="#f4f8f5"/>
+  <rect x="16" y="16" width="448" height="488" rx="14" fill="#ffffff" stroke="#c9d8d1"/>
+  <text class="title" x="40" y="52">Where the module sits</text>
+  <g>
+    <rect x="148" y="78" width="184" height="52" rx="8" fill="#ffffff" stroke="#8aa396"/>
+    <text class="label" x="240" y="109" text-anchor="middle">Robot HAT</text>
+    <rect x="148" y="146" width="184" height="52" rx="8" fill="#ffffff" stroke="#8aa396"/>
+    <text class="label" x="240" y="177" text-anchor="middle">Raspberry Pi 5</text>
+    <rect x="132" y="214" width="216" height="118" rx="8" fill="#e5f4ec" stroke="#1f7a52" stroke-width="2"/>
+    <text class="label" x="240" y="242" text-anchor="middle">Sound module</text>
+    <circle cx="196" cy="276" r="11" fill="#ffffff" stroke="#1f7a52" stroke-width="2"/>
+    <circle cx="240" cy="276" r="11" fill="#ffffff" stroke="#1f7a52" stroke-width="2"/>
+    <circle cx="284" cy="276" r="11" fill="#ffffff" stroke="#1f7a52" stroke-width="2"/>
+    <text class="small" x="240" y="314" text-anchor="middle">3 microphones</text>
+    <rect x="148" y="348" width="184" height="44" rx="8" fill="#ffffff" stroke="#8aa396"/>
+    <text class="label" x="240" y="375" text-anchor="middle">Body plate</text>
+  </g>
+  <text class="line" x="40" y="424">The Pi is mounted on the module,</text>
+  <text class="line" x="40" y="448">so the board does not show in a</text>
+  <text class="line" x="40" y="472">photo of the assembled dog.</text>
+
+  <rect x="480" y="16" width="464" height="488" rx="14" fill="#ffffff" stroke="#c9d8d1"/>
+  <text class="title" x="504" y="52">From a clap to a bearing</text>
+  <circle cx="820" cy="160" r="42" fill="#f4f8f5" stroke="#1f7a52" stroke-width="2"/>
+  <path d="M820 160v-28" fill="none" stroke="#1f7a52" stroke-width="3"/>
+  <path d="M820 132l-6 12h12z" fill="#1f7a52"/>
+  <text class="label" x="504" y="128">0 ahead</text>
+  <text class="label" x="504" y="156">90 to the dog's right</text>
+  <text class="label" x="504" y="184">180 behind</text>
+  <text class="label" x="504" y="212">270 to the dog's left</text>
+  <text class="line" x="504" y="300">1. TR16F064B compares the three mics.</text>
+  <text class="line" x="528" y="324">Readings come in steps of 20 degrees.</text>
+  <text class="line" x="504" y="356">2. BUSY on GPIO 6 goes low.</text>
+  <text class="line" x="504" y="388">3. The Pi reads 6 bytes on SPI CE0.</text>
+  <text class="line" x="504" y="420">4. Bytes 4 and 5 are the raw angle.</text>
+  <text class="line" x="504" y="452">5. Bearing is (520 - raw) mod 360.</text>
+  <text class="small" x="504" y="482">0 is ahead of the dog. 90 is to its right.</text>
+</svg>

@@ -23,8 +23,13 @@ void battery(Board& board)
 {
     const auto raw = board.battery_adc();
     if (raw > 4095) throw std::runtime_error("invalid 12-bit battery ADC sample");
-    std::cout << "adc=" << raw << " battery=" << std::fixed << std::setprecision(3)
-              << raw * 9.9 / 4095 << " V\n";
+    const unsigned high = raw >> 8, low = raw & 0xff;
+    const double pin = raw * 3.3 / 4095;
+    std::cout << "high=0x" << std::hex << std::setfill('0') << std::setw(2) << high
+              << " low=0x" << std::setw(2) << low << std::dec << std::setfill(' ') << '\n'
+              << "adc=" << high << "*256+" << low << '=' << raw << '\n' << std::fixed
+              << "pin=" << raw << "/4095*3.3=" << std::setprecision(4) << pin << " V\n"
+              << "battery=3*" << pin << '=' << std::setprecision(3) << pin * 3 << " V\n";
 }
 
 void imu(Board& board)

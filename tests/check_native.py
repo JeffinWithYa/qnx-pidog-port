@@ -16,7 +16,8 @@ def main():
 
     assert "rear=1 front=0" in run("touch")
     assert "42 cm" in run("sonar")
-    assert "adc=3200 battery=7.736 V" in run("battery")
+    assert run("battery").splitlines() == ["high=0x0c low=0x80", "adc=12*256+128=3200",
+                                           "pin=3200/4095*3.3=2.5788 V", "battery=3*2.5788=7.736 V"]
     assert "accel=-16384,0,0 gyro=0,0,0" in run("imu")
     assert "raw=150 bearing=10 degrees" in run("ears")
     assert "ticks=307 wire=29 01 33" in run("pwm")

@@ -26,8 +26,19 @@ jobs:
           q++ -Vgcc_ntoaarch64le -std=c++17 -Wall -Wextra -Werror lab/pidog_chime.cpp -o build/pidog-chime
           test -s build/libpidog-qnx.so
           test -s build/pidog-native
-      - name: Verify the upstream revision can be staged
-        run: python3 scripts/prepare.py --native build/libpidog-qnx.so --controller build/pidog-native --output build/qnx-bundle
+      - name: Build the camera components when the Sensor Framework SDK is installed and stage the upstream revision
+        shell: bash
+        env:
+          PIDOG_QNX_ENV: ${{ vars.QNX_SDP_ENV }}
+        run: |
+          source "${PIDOG_QNX_ENV:-$HOME/qnx800/qnxsdp-env.sh}"
+          camera_args=()
+          if [[ -f "$QNX_TARGET/usr/include/camera/external_camera_api.h" ]]; then
+            make camera camera-plugin
+            camera_args=(--camera build/pidog-snapshot --camera-plugin build/libov5647_external_camera.so)
+          fi
+          python3 scripts/prepare.py --native build/libpidog-qnx.so --controller build/pidog-native \
+            "${camera_args[@]}" --output build/qnx-bundle --archive build/qnx-bundle.tar
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: qnx8-aarch64-pidog
@@ -38,4 +49,5 @@ jobs:
             build/pidog-chime
             build/imu-driver/imu-service
             build/imu-driver/imu-client
+            build/qnx-bundle.tar
           if-no-files-found: error

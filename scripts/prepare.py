@@ -153,8 +153,16 @@ def remove_overridden_methods(path):
                     encoding="utf-8", newline="\n")
 
 
+def add_camera_plugin(stage, plugin):
+    """Stage the OV5647 Sensor Framework plugin with its installer, tuning and licenses."""
+    shutil.copy2(plugin, stage / "libov5647_external_camera.so")
+    shutil.copy2(ROOT / "scripts/configure_ov5647.py", stage / "configure_ov5647.py")
+    shutil.copy2(ROOT / "config/rpi5_algorithm_ov5647.json", stage / "rpi5_algorithm_ov5647.json")
+    shutil.copytree(ROOT / "LICENSES", stage / "LICENSES")
+
+
 def prepare(output, upstream=None, native=None, archive=None, ffmpeg=None, camera=None,
-            controller=None):
+            controller=None, camera_plugin=None):
     output = output.resolve()
     if output.exists():
         raise FileExistsError(f"output already exists: {output}")
@@ -196,6 +204,8 @@ def prepare(output, upstream=None, native=None, archive=None, ffmpeg=None, camer
             target.chmod(0o755)
         if camera:
             shutil.copy2(camera, stage / "pidog-snapshot")
+        if camera_plugin:
+            add_camera_plugin(stage, camera_plugin)
         if ffmpeg:
             for mp3 in (stage / "sounds").glob("*.mp3"):
                 subprocess.run([ffmpeg, "-nostdin", "-loglevel", "error", "-i", str(mp3),
@@ -229,9 +239,11 @@ def main():
     parser.add_argument("--ffmpeg", help="convert the upstream MP3 sounds to WAV on the host")
     parser.add_argument("--camera", type=Path, help="QNX pidog-snapshot executable to include")
     parser.add_argument("--controller", type=Path, help="QNX pidog-native codelab executable")
+    parser.add_argument("--camera-plugin", type=Path,
+                        help="include the OV5647 Sensor Framework plugin, its installer and licenses")
     args = parser.parse_args()
     print(prepare(args.output, args.upstream, args.native, args.archive, args.ffmpeg, args.camera,
-                  args.controller))
+                  args.controller, args.camera_plugin))
 
 
 if __name__ == "__main__":

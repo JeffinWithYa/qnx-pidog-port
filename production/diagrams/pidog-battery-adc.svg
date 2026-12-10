@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="390" viewBox="0 0 960 390" role="img" aria-labelledby="title desc">
+  <title id="title">How PiDog turns the battery pack into the printed voltage</title>
+  <desc id="desc">Two 18650 cells in series sit under the belly plate and connect to the Robot HAT with a 3-pin plug. A divider presents one third of the pack voltage at input A4. A 12-bit converter returns that voltage as a high byte and then a low byte. The program joins the bytes, scales the count to the pin voltage, and multiplies by three.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10z" fill="#1f7a52"/>
+    </marker>
+    <style>
+      text { font-family: "Segoe UI", system-ui, sans-serif; fill: #17342c; }
+      .step { font-size: 20px; font-weight: 700; }
+      .line { font-size: 16px; fill: #3e564b; }
+      .mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 15px; fill: #17342c; }
+    </style>
+  </defs>
+  <rect width="960" height="390" fill="#f4f8f5"/>
+  <g>
+    <rect x="16" y="56" width="214" height="310" rx="12" fill="#ffffff" stroke="#c9d8d1"/>
+    <circle cx="48" cy="92" r="16" fill="#1f7a52"/>
+    <text x="48" y="98" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="700">1</text>
+    <text class="step" x="74" y="98">Pack</text>
+    <text class="line" x="32" y="142">Two 18650 cells</text>
+    <text class="line" x="32" y="166">in series</text>
+    <text class="line" x="32" y="198">7.4 V nominal</text>
+    <text class="line" x="32" y="230">3-pin plug:</text>
+    <text class="line" x="32" y="254">pack +, balance,</text>
+    <text class="line" x="32" y="278">ground</text>
+    <text class="line" x="32" y="318">Under the belly plate</text>
+  </g>
+  <path d="M232 200h16" fill="none" stroke="#1f7a52" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <g>
+    <rect x="254" y="56" width="214" height="310" rx="12" fill="#ffffff" stroke="#c9d8d1"/>
+    <circle cx="286" cy="92" r="16" fill="#1f7a52"/>
+    <text x="286" y="98" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="700">2</text>
+    <text class="step" x="312" y="98">Divider</text>
+    <text class="line" x="270" y="146">Robot HAT input A4</text>
+    <text class="line" x="270" y="178">sees one third of</text>
+    <text class="line" x="270" y="202">the pack voltage</text>
+    <text class="line" x="270" y="242">The full pack would</text>
+    <text class="line" x="270" y="266">be past the 3.3 V</text>
+    <text class="line" x="270" y="290">range of the ADC</text>
+  </g>
+  <path d="M470 200h16" fill="none" stroke="#1f7a52" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <g>
+    <rect x="492" y="56" width="214" height="310" rx="12" fill="#ffffff" stroke="#c9d8d1"/>
+    <circle cx="524" cy="92" r="16" fill="#1f7a52"/>
+    <text x="524" y="98" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="700">3</text>
+    <text class="step" x="550" y="98">ADC</text>
+    <text class="line" x="508" y="146">12-bit count</text>
+    <text class="line" x="508" y="178">0 counts is 0 V</text>
+    <text class="line" x="508" y="202">4095 counts is 3.3 V</text>
+    <text class="line" x="508" y="242">Returns the high byte,</text>
+    <text class="line" x="508" y="266">then the low byte</text>
+    <text class="line" x="508" y="306">Over I2C, slave</text>
+    <text class="line" x="508" y="330">address 0x14 to 0x16</text>
+  </g>
+  <path d="M708 200h16" fill="none" stroke="#1f7a52" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <g>
+    <rect x="730" y="56" width="214" height="310" rx="12" fill="#e5f4ec" stroke="#1f7a52"/>
+    <circle cx="762" cy="92" r="16" fill="#1f7a52"/>
+    <text x="762" y="98" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="700">4</text>
+    <text class="step" x="788" y="98">Print</text>
+    <text class="mono" x="746" y="150">adc = high*256</text>
+    <text class="mono" x="746" y="172">    + low</text>
+    <text class="mono" x="746" y="210">pin = adc/4095</text>
+    <text class="mono" x="746" y="232">    * 3.3</text>
+    <text class="mono" x="746" y="270">battery = 3*pin</text>
+    <text class="line" x="746" y="318">These are the four</text>
+    <text class="line" x="746" y="342">lines the probe prints</text>
+  </g>
+</svg>

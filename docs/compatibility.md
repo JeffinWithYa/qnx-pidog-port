@@ -16,7 +16,8 @@ SDP 8.0 with the GCC 12.2 AArch64 target.
 | Sound direction | Six-byte SPI transfer on CE0 and ready/reset on BCM GPIO 6 | QNX read a ready event and a bearing payload of `000000009600`, which decodes to 10°. Physical direction accuracy needs a controlled test. |
 | Battery | Robot HAT A4 ADC, including two single-byte reads | QNX measured approximately 8.37 V during bring-up. |
 | Speaker, sound effects, microphone | `mmrplay` for WAV/AAC, optional FFmpeg for MP3 and volume, `arecord` for WAV capture | C++ chime generated 3200 mono PCM frames on the PiDog. Both playback and capture hardware lists were empty during the course check. |
-| Camera | Optional QNX Sensor Framework PPM snapshot client | The cross-built client captured a 1280×720 RGB test pattern (unit 1) on the PiDog. Unit 2 was playback. The physical OV5647 camera was verified separately on PiCar. |
+| Camera | OV5647 Sensor Framework plugin with Pi 5 image-processor tuning, and a PPM snapshot client | On the CAM/DISP1 connector (unit 4), the client saved 1536×864 frames after exposure settled. A white door read 0.97 red and 1.04 blue relative to green, and six consecutive snapshots had the same mean level. The client also captured the 1280×720 test pattern on unit 1. |
+| Typed tool-calling agent | Qwen3.5-0.8B Q4_K_M in `llama-server` 0.0.9006-r1 on the Pi 5 CPU. Python checks 13 PiDog tools before they run. | On the PiDog with gait cycles held, sit, tail wag, head sweep with sonar, nod, chest lights and sensor reads completed in 7–16 s per decision after a 61 s start-up. Walking and turning were exercised with the simulated HAT. |
 | Face and ball tracking, stock mobile app, voice assistants | External Vilib, SunFounder Controller and Robot HAT voice examples | These upstream integrations remain open on QNX. |
 
 ## Device selection
@@ -37,17 +38,29 @@ SDP 8.0 with the GCC 12.2 AArch64 target.
 ## Camera and audio
 
 The [SunFounder camera module](https://docs.sunfounder.com/projects/pidog/en/latest/_shared/component/cpn_camera_module.html)
-uses OV5647. QNX documents the IMX708 Camera Module 3 and supported USB camera
-configurations for the Pi. Stock OV5647 capture requires a compatible QNX camera
-driver for the Raspberry Pi CSI and Sensor Framework stack. The [companion PiCar port](https://github.com/JeffinWithYa/qnx-picar-port/tree/8f1aa4970e4c3d8296b2f59dd890853456da32ac/native) implements that driver for a Pi 5. The PiDog bench image enumerated its pattern and playback units. See the
+uses an OV5647 sensor. The QNX Quick Start image configures its CSI connectors
+for the IMX708 Camera Module 3, so the port supplies a Sensor Framework plugin
+for the OV5647. `configure_ov5647.py` switches one connector to that plugin
+and installs its tuning. The [README](../README.md#camera) lists the build and
+installation steps. See the
 [QNX Quick Start image camera and audio documentation](https://qnx.com/developers/docs/qnxeverywhere/com.qnx.doc.target_images/topic/qsti/next-steps.html).
 
-With the SDP Sensor Framework development package installed, build the
-optional client with `make camera`. Add `--camera build/pidog-snapshot` to
-the preparation command, then run
-`python3 -m qnx_pidog --hardware snapshot frame.ppm --unit 3` on a target
-with a configured Camera Module 3. The client requests RGB8888 and writes a
-binary PPM image. Use the appropriate unit for another configured camera.
+The plugin streams 1536×864 NV12 at 30 frames per second. The tuning, derived
+from Raspberry Pi's libcamera OV5647 calibration, drives the image processor's
+automatic exposure and white balance. The QNX image processor reads the
+applied exposure only from IMX708 embedded data, which the OV5647 does not
+send, so the plugin applies the image processor's corrections to the exposure
+it set. `pidog-snapshot` keeps a unit's NV12 output and requests RGB8888 from
+other units. For NV12 it discards the first 12 frames while exposure settles,
+then writes a binary PPM image.
+
+Measured indoors on the PiDog, the sensor ran at 32.4 ms and 1.75× analogue
+gain. White surfaces read about 3% low in red and 4% high in blue relative to
+green. The first capture after a Sensor service restart starts from the image
+processor's default exposure and can still be converging. The image processor
+logs "Embedded data buffer parsing failed" for every frame. The message is
+harmless. The exposure control depends on the QNX 8.0 image processor library
+`librpi_camera_ipa.so.0.5.1`, so check it again after a QNX update.
 
 For audio, enumerate devices with `aplay -l` and `arecord -l`. The QNX
 Quick Start documentation shows USB audio configuration. The Robot HAT

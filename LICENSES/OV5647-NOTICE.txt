@@ -1,0 +1,27 @@
+The OV5647 register settings in native/ov5647_sensor.c are adapted from
+Espressif's esp_cam_sensor component.
+
+Copyright 2025 Espressif Systems (Shanghai) CO LTD
+SPDX-License-Identifier: Apache-2.0
+
+Upstream file:
+https://github.com/espressif/esp-video-components/blob/8dd52950bfcb8767aeebdb86d49e5dae73bb0ba6/esp_cam_sensor/sensors/ov5647/private_include/ov5647_mipi_2lane_24Minput_1920x1080_raw10_30fps.h
+
+This port changes the output crop, automatic exposure settings and
+transmitter standby sequence for the Raspberry Pi 5 capture pipeline.
+The Apache License, Version 2.0 is provided in Apache-2.0.txt.
+
+The camera tuning in config/rpi5_algorithm_ov5647.json is derived from
+Raspberry Pi's libcamera OV5647 tuning file for the Pi 5 image processor.
+
+Copyright 2019-2020 Raspberry Pi Ltd
+SPDX-License-Identifier: BSD-2-Clause
+
+Upstream file (raspberrypi/libcamera tag v0.5.1+rpt20250722):
+https://github.com/raspberrypi/libcamera/blob/v0.5.1%2Brpt20250722/src/ipa/rpi/pisp/data/ov5647.json
+
+scripts/make_ov5647_tuning.py keeps the lux, AGC and AWB sections, limits
+the shutter to the 1536x864 mode, sets the AGC speed to 1 and sets the AWB
+channel sensitivities.
+The BSD 2-Clause License is provided in BSD-2-Clause.txt.
+The port's original code is licensed under the MIT license in LICENSE.

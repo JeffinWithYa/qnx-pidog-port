@@ -30,6 +30,9 @@ jobs:
       - run: python -m compileall -q lab qnx_pidog scripts tests
       - run: python lab/hello_qnx.py
       - run: python -m unittest discover -s tests -v
+      - name: Check OV5647 mode setup, exposure control and standby after an I2C failure
+        if: runner.os == 'Linux'
+        run: make test-ov5647
       - name: Build and exercise the C++17 lab on the host
         if: runner.os == 'Linux'
         run: |

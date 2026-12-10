@@ -1,8 +1,10 @@
 """Integration checks against a staged copy of the real upstream package."""
 
+import json
 from pathlib import Path
 import os
 import socket
+import subprocess
 import sys
 import tempfile
 from time import monotonic, sleep
@@ -24,7 +26,7 @@ def main():
         assert ROOT == bundle, "the integration test must import the staged port"
         assert (bundle / "LICENSE.sunfounder").is_file()
         missions = bundle / "lab/missions"
-        for name in ("agent.py", "survey.cpp", "zero.conf", "ros2/fastdds-qnx.xml",
+        for name in ("agent.py", "dog_agent.py", "survey.cpp", "zero.conf", "ros2/fastdds-qnx.xml",
                      "ros2/UPSTREAM", "ros2/LICENSE", "ros2/qnx_robot_mission/CMakeLists.txt",
                      "ros2/qnx_robot_mission/msg/MissionStatus.msg",
                      "ros2/qnx_robot_mission/src/mission_peer.cpp"):
@@ -92,7 +94,20 @@ def main():
             serve(worker, staged_dog)
             assert b"".join(controller.recv(1) for _ in range(5)) == b"PFFLS"
             assert staged_dog._closed
-    print("Validated upstream motion, pose, calibration, touch, sonar, IMU, RGB and audio routing.")
+        # Recorded tool calls drive the agent's PiDog tools through upstream Pidog.
+        calls = [["set_posture", {"posture": "sit"}], ["wag_tail", {"times": 2}], ["look_around", {}],
+                 ["head_gesture", {"gesture": "nod"}], ["set_lights", {"style": "breath", "color": "blue"}],
+                 ["trick", {"name": "bark"}], ["read_sensors", {}],
+                 ["walk", {"direction": "forward", "steps": 1}], ["finish", {"reply": "Done."}]]
+        result = subprocess.run(
+            [sys.executable, str(missions / "dog_agent.py"), "--max-calls", "9", "--replay", json.dumps(calls),
+             "--task", "Sit, wag, look around, nod, blue lights, bark, read sensors, walk forward one step."],
+            capture_output=True, text=True, timeout=120)
+        assert result.returncode == 0, result.stderr
+        for expected in ("Tool result: Now sitting.", "Looked around: left 42 cm, right 42 cm, ahead 42 cm.",
+                         "Battery 7.74 V.", "Stood up, then walked forward 1 step.", "PiDog: Done."):
+            assert expected in result.stdout, (expected, result.stdout)
+    print("Validated upstream motion, pose, calibration, touch, sonar, IMU, RGB, audio routing and agent tools.")
 
 
 if __name__ == "__main__":

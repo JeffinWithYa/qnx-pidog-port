@@ -199,7 +199,7 @@ def main(argv=None):
                         requires_hardware=True)
     camera = commands.add_parser("snapshot", help="save a frame as a PPM file")
     camera.add_argument("path", type=Path)
-    camera.add_argument("--unit", type=bounded_int(1, 64), default=3)
+    camera.add_argument("--unit", type=bounded_int(1, 64), help="camera unit (default: detected CSI camera)")
     camera.set_defaults(handler=lambda args: print(snapshot(args.path, args.unit)),
                         requires_hardware=True)
     args = parser.parse_args(argv)

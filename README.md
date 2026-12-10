@@ -7,11 +7,12 @@ presets. QNX resource managers handle I²C and SPI. The target image's
 sound module's ready line.
 
 The C++ codelab starts with flashing QNX and deploying an AArch64 executable.
-Follow each peripheral from wire bytes to a QNX client, build an IMU resource
-manager, and combine touch, range and calibrated motion. The last two lessons
-run a local survey agent and coordinate a handoff with PiCar using ROS 2 Jazzy.
-The [course source](docs/codelab.md), [driver workshop](docs/codelab-driver.md)
-and [agent missions](docs/codelab-missions.md) build into one browser course.
+Each peripheral gets its own lesson, from wire bytes to a QNX client. You then
+build an IMU resource manager and combine touch, range and calibrated motion.
+The Local LLM Integration lessons serve Qwen2.5 with llama.cpp on the Pi, give
+PiDog a tool-calling agent, and coordinate a handoff with PiCar over ROS 2 Jazzy.
+The [setup and peripheral lessons](docs/codelab.md), [driver workshop](docs/codelab-driver.md)
+and [local LLM lessons](docs/codelab-missions.md) build into one browser course.
 The [hardware compatibility matrix](docs/compatibility.md) records what ran
 on the board. See [Preview the codelab](#preview-the-codelab) to open it offline.
 
@@ -81,6 +82,63 @@ python3 -m qnx_pidog --hardware record voice.wav --seconds 3
 The last two commands require a working QNX playback or capture endpoint.
 See the [media notes](docs/compatibility.md#camera-and-audio) for the available
 camera and audio paths.
+
+## Camera
+
+PiDog's OV5647 camera module plugs into the Pi 5 CSI connector marked
+CAM/DISP1, which the Quick Start image maps to Sensor Framework unit 4 and
+`/dev/i2c4`. The stock image configures that connector for the IMX708 Camera
+Module 3. The port's Sensor Framework plugin drives the OV5647 instead, with
+tuning for the Pi 5 image processor. Install the QNX Sensor Framework Base and
+Camera API SDK packages on the host, then build a camera-enabled bundle:
+
+```sh
+make all camera camera-plugin
+python3 scripts/prepare.py --native build/libpidog-qnx.so --controller build/pidog-native --camera build/pidog-snapshot \
+  --camera-plugin build/libov5647_external_camera.so --archive build/pidog-qnx.tar
+```
+
+In the extracted `pidog-qnx` directory on the Pi, preview and apply the
+camera settings, then reboot the idle robot to reload the Sensor service.
+For CAM/DISP0 use unit 3. The installer saves the original configuration.
+
+```sh
+python3 configure_ov5647.py --unit 4
+sudo python3 configure_ov5647.py --unit 4 --apply
+sudo shutdown -S reboot
+```
+
+Reconnect and capture a frame in the deployed directory. The CLI selects a
+registered CSI camera by default. Pass `--unit 4` to select the tested
+connector explicitly.
+
+```sh
+python3 -m qnx_pidog --hardware snapshot scene.ppm
+```
+
+To restore the original camera configuration, run
+`sudo python3 configure_ov5647.py --unit 4 --rollback --apply` and reboot.
+The [camera notes](docs/compatibility.md#camera-and-audio) record the
+measured exposure and color.
+
+## Give PiDog a typed task
+
+[`lab/missions/dog_agent.py`](lab/missions/dog_agent.py) lets a local model
+choose PiDog tools such as `set_posture`, `walk`, `look_around`, `wag_tail`,
+`trick`, `set_lights` and `read_sensors`. Python checks each call before it
+runs. Walking needs a request to move and a clear sonar reading. Each task
+has a call, time and gait-cycle budget. With `llama-server` serving
+Qwen3.5-0.8B on port 8085 on the Pi, start the agent from the bundle:
+
+```sh
+python3 -u lab/missions/dog_agent.py
+python3 -u lab/missions/dog_agent.py --hardware --max-steps 0
+```
+
+The first command uses the simulated Robot HAT. The second moves the head,
+tail and posture of the real dog while holding every gait cycle. `--replay`
+runs recorded tool calls without a model. Chapter 17 of the codelab covers the
+model download, server options and measured timings.
 
 ## Test without a robot
 

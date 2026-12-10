@@ -131,8 +131,18 @@ def record_wav(output, seconds=3):
     return output
 
 
-def snapshot(output, unit=3):
+def physical_camera_unit():
+    """Select the first registered Pi 5 CSI connector, in Quick Start unit order."""
+    for unit in (3, 4):
+        if Path(f"/dev/sensor/camera{unit}").exists():
+            return unit
+    raise FileNotFoundError("No CSI camera registered at /dev/sensor/camera3 or camera4")
+
+
+def snapshot(output, unit=None):
     """Capture one PPM frame from the optional QNX Camera API helper."""
+    if unit is None:
+        unit = physical_camera_unit()
     output = Path(output).resolve()
     default = ROOT / "pidog-snapshot"
     helper = os.environ.get("PIDOG_CAMERA", os.fspath(default))

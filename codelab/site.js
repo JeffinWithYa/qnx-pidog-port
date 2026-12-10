@@ -92,8 +92,12 @@ function openLesson(index) {
 }
 
 window.addEventListener("hashchange", () => {
-  const index = lessonIndex(currentFragment());
-  if (index >= 0) showLesson(index, true);
+  const fragment = currentFragment();
+  const index = lessonIndex(fragment);
+  if (index < 0) return;
+  const atLesson = fragment === lessons[index].id;
+  showLesson(index, atLesson);
+  if (!atLesson) document.getElementById(fragment)?.scrollIntoView({ block: "start" });
 });
 
 previous.addEventListener("click", () => {
@@ -132,14 +136,36 @@ function selectText(code) {
   selection.addRange(range);
 }
 
+function copyButton(code, label) {
+  const copy = document.createElement("button");
+  copy.type = "button";
+  copy.textContent = "Copy";
+  copy.setAttribute("aria-label", label);
+  let reset;
+  copy.addEventListener("click", async () => {
+    clearTimeout(reset);
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      copy.textContent = "Copied";
+      clipboardNotice.textContent = "Code copied to the clipboard.";
+    } catch {
+      selectText(code);
+      copy.textContent = "Selected";
+      clipboardNotice.textContent = "Code selected. Use your keyboard shortcut to copy it.";
+    }
+    reset = setTimeout(() => { copy.textContent = "Copy"; }, 1800);
+  });
+  return copy;
+}
+
 function addCopyButtons() {
   const languages = { sh: "Shell", bat: "Command Prompt", sshconfig: "SSH config", text: "Output",
     python: "Python", c: "C", cpp: "C++", xml: "XML" };
   for (const code of document.querySelectorAll(".lesson-body pre > code")) {
+    if (code.closest(".platform-code")) continue;
     const pre = code.parentElement;
     const wrapper = document.createElement("div");
     const toolbar = document.createElement("div");
-    const copy = document.createElement("button");
     const language = [...code.classList].find(name => name.startsWith("language-"))?.slice(9);
     const languageLabel = languages[language] ?? language ?? "Code";
     const source = code.dataset.source;
@@ -152,28 +178,75 @@ function addCopyButtons() {
       label.href = code.dataset.sourceUrl;
       label.title = source;
     }
-    copy.type = "button";
-    copy.textContent = "Copy";
     const kind = source ? " excerpt" : " block";
-    copy.setAttribute("aria-label", "Copy " + languageLabel.toLowerCase() + kind);
-    let reset;
-    copy.addEventListener("click", async () => {
-      clearTimeout(reset);
-      try {
-        await navigator.clipboard.writeText(code.textContent);
-        copy.textContent = "Copied";
-        clipboardNotice.textContent = "Code copied to the clipboard.";
-      } catch {
-        selectText(code);
-        copy.textContent = "Selected";
-        clipboardNotice.textContent = "Code selected. Use your keyboard shortcut to copy it.";
-      }
-      reset = setTimeout(() => { copy.textContent = "Copy"; }, 1800);
-    });
+    const copy = copyButton(code, "Copy " + languageLabel.toLowerCase() + kind);
     toolbar.append(label, copy);
     pre.replaceWith(wrapper);
     wrapper.append(toolbar, pre);
   }
+}
+
+function addPlatformTabs() {
+  const groups = [];
+  function selectPlatform(index) {
+    for (const group of groups) {
+      group.forEach(({ tab, panel, copy }, option) => {
+        const selected = option === index;
+        tab.setAttribute("aria-selected", String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+        panel.hidden = !selected;
+        copy.hidden = !selected;
+      });
+    }
+  }
+
+  for (const block of document.querySelectorAll(".platform-code")) {
+    const toolbar = document.createElement("div");
+    toolbar.className = "code-toolbar platform-toolbar";
+    const tablist = document.createElement("div");
+    tablist.className = "platform-tablist";
+    tablist.setAttribute("role", "tablist");
+    tablist.setAttribute("aria-label", "Workstation platform");
+    toolbar.append(tablist);
+    const group = Array.from(block.querySelectorAll("[data-platform-panel]"), (panel, index) => {
+      const platform = panel.dataset.platformPanel;
+      const id = "platform-" + groups.length + "-" + index;
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = "platform-tab";
+      tab.textContent = platform;
+      tab.id = id + "-tab";
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-controls", id);
+      tab.addEventListener("click", () => selectPlatform(index));
+      tablist.append(tab);
+      panel.id = id;
+      panel.setAttribute("role", "tabpanel");
+      panel.setAttribute("aria-labelledby", tab.id);
+      panel.tabIndex = 0;
+      const copy = copyButton(panel.querySelector("code"), "Copy " + platform + " commands");
+      toolbar.append(copy);
+      return { tab, panel, copy };
+    });
+    tablist.addEventListener("keydown", event => {
+      const current = group.findIndex(({ tab }) => tab === event.target);
+      if (current === -1) return;
+      const next = {
+        ArrowLeft: (current + group.length - 1) % group.length,
+        ArrowRight: (current + 1) % group.length,
+        Home: 0,
+        End: group.length - 1,
+      }[event.key];
+      if (typeof next !== "number") return;
+      event.preventDefault();
+      selectPlatform(next);
+      group[next].tab.focus();
+    });
+    groups.push(group);
+    block.prepend(toolbar);
+    block.classList.add("has-tabs");
+  }
+  selectPlatform(0);
 }
 
 const slider = document.querySelector("#servo-angle");
@@ -202,5 +275,10 @@ document.body.classList.add("is-enhanced");
 document.querySelector(".pager").hidden = false;
 mobileToggle.hidden = false;
 addCopyButtons();
+addPlatformTabs();
 updatePwm();
-showLesson(Math.max(0, initialIndex));
+const start = Math.max(0, initialIndex);
+showLesson(start);
+if (requested && requested !== lessons[start].id) {
+  document.getElementById(requested)?.scrollIntoView({ block: "start" });
+}

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="452" viewBox="0 0 680 452" role="img" aria-labelledby="title desc">
+  <title id="title">From a typed task to a sequence of PiDog tool calls</title>
+  <desc id="desc">A typed task goes to Qwen running on the PiDog. Each turn Qwen sees the same thirteen tools and the earlier results and chooses one call. Python checks the call against the schema, the task's request gates, the gait budget and repeats, then runs it on the upstream PiDog actions or reads the Robot HAT sensors. The result returns to Qwen for the next decision.</desc>
+  <defs>
+    <style>text{font-family:'Segoe UI',Arial,sans-serif;fill:#eef7f5}.head{font-size:20px;font-weight:650}.body{font-size:16px;fill:#d0e3e1}.box{fill:#173139;stroke:#4f7477}.link{fill:none;stroke:#86dfc8;stroke-width:2.5;marker-end:url(#arrow)}</style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10z" fill="#86dfc8"/></marker>
+  </defs>
+  <rect width="680" height="452" rx="14" fill="#102129"/>
+  <rect x="133" y="16" width="414" height="80" rx="8" class="box"/>
+  <text x="151" y="46" class="head">Typed task</text><text x="151" y="72" class="body">PiDog task&gt; Sit down and wag your tail.</text>
+  <path d="M340 97v40" class="link"/>
+  <rect x="133" y="141" width="414" height="77" rx="8" class="box"/>
+  <text x="151" y="173" class="head">Qwen chooses one tool call</text><text x="151" y="198" class="body">Task + the same 13 tools + earlier results</text>
+  <path d="M340 218v40" class="link"/>
+  <rect x="133" y="262" width="414" height="77" rx="8" class="box"/>
+  <text x="151" y="294" class="head">Python checks the call, then runs it</text><text x="151" y="319" class="body">Schema &#183; request gates &#183; gait budget &#183; repeats</text>
+  <path d="M548 300h54V179h-51" class="link"/><text x="608" y="245" class="body">result</text>
+  <path d="M239 340v17h-70v17 M443 340v17h67v17" class="link"/>
+  <rect x="18" y="377" width="310" height="62" rx="8" class="box"/>
+  <text x="32" y="402" class="head">Upstream PiDog actions</text><text x="32" y="426" class="body">Posture &#183; gait &#183; head &#183; tail &#183; tricks</text>
+  <rect x="350" y="377" width="312" height="62" rx="8" class="box"/>
+  <text x="365" y="402" class="head">Robot HAT sensors</text><text x="365" y="426" class="body">Sonar &#183; touch &#183; IMU &#183; battery &#183; sound</text>
+</svg>

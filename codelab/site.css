@@ -16,7 +16,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { scroll-padding-top: 5.5rem; }
+html { scroll-padding-block: 5.5rem 4.5rem; }
 body { margin: 0; background: var(--background); color: var(--ink); line-height: 1.65; }
 a { color: #1f6249; text-underline-offset: .18em; }
 a:hover { color: #114131; }
@@ -104,7 +104,38 @@ main:focus { outline: none; }
 .lesson-body h3 { margin: 1.35rem 0 .4rem; line-height: 1.3; }
 .lesson-body p > code, .lesson-body li > code, th code, td code { padding: .12em .29em; border-radius: .22rem; background: #eaf1ed; color: #224638; font-size: .9em; overflow-wrap: anywhere; }
 .lesson-body a code { color: inherit; }
+.learning-outcomes {
+  margin: 0 0 1.35rem;
+  padding: .95rem clamp(1rem, 3vw, 1.35rem);
+  border: 1px solid #bdd5c4;
+  border-radius: .65rem;
+  background: #f0f7f2;
+}
+.learning-outcomes :is(h2, h3) { margin: 0; color: var(--forest); font-size: 1.05rem; line-height: 1.35; }
+.learning-outcomes ul { margin: .5rem 0 0; padding-inline-start: 1.2rem; }
+.learning-outcomes li + li { margin-top: .25rem; }
+.learning-outcomes li::marker { color: var(--green); }
+.hero .learning-outcomes { margin: 1.2rem 0; border-color: #688b7d; background: #172e28; color: #edf7f0; }
+.hero .learning-outcomes h2 { color: inherit; }
+.hero .learning-outcomes li::marker { color: var(--mint); }
+.lesson-body .command-sources { margin: .9rem 0 .4rem; color: var(--muted); font-size: .9rem; }
+.command-sources strong { margin-inline-end: .35rem; color: var(--ink); }
+.command-sources + :is(.code-block, pre) { margin-top: .4rem; }
 .lesson-body .callout { max-width: none; padding: .85rem 1rem; border-left: .23rem solid #4a8763; border-radius: 0 .42rem .42rem 0; background: #eaf5ec; color: #233d31; }
+.lesson-body img { display: block; width: min(100%, 48rem); height: auto; margin: 1rem 0 1.2rem; border: 1px solid var(--line); border-radius: .55rem; background: #f4f8f5; }
+.photo-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr)); gap: .8rem; max-width: 46rem; margin: .2rem 0 1.15rem; }
+.photo-pair figure { margin: 0; overflow: hidden; border: 1px solid var(--line); border-radius: .75rem; background: #f7faf8; box-shadow: 0 .35rem 1rem #1f352b12; }
+.photo-pair figure:only-child { max-width: 32rem; }
+.photo-pair img { display: block; width: auto; max-width: 100%; height: auto; max-height: 28rem; margin: 0 auto; border: 0; border-radius: 0; background: #f7faf8; }
+.photo-pair figcaption { padding: .48rem .75rem .62rem; color: #3e564b; font-size: .84rem; line-height: 1.35; }
+.footnote { position: relative; top: -.35em; margin-left: .12em; font-size: .75em; line-height: 0; scroll-margin-top: 6rem; }
+.footnote a { font-weight: 750; text-decoration: none; }
+.footnote + .footnote { margin-left: 0; }
+.footnote + .footnote::before { content: ","; }
+.references { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.references h3 { margin-top: 0; }
+.references li { scroll-margin-top: 6rem; }
+.footnote-back { margin-left: .4rem; font-size: .875rem; }
 .callout strong { display: block; margin-bottom: .1rem; }
 .lesson-body table { display: block; max-width: 100%; margin: 1rem 0; overflow-x: auto; border-collapse: collapse; font-size: .9375rem; }
 .lesson-body th, .lesson-body td { padding: .5rem .7rem; border: 1px solid var(--line); text-align: left; vertical-align: top; }
@@ -118,6 +149,16 @@ a.code-language:hover { color: #fff; }
 .code-toolbar button { flex: 0 0 auto; padding: .16rem .55rem; border: 1px solid #789489; border-radius: .32rem; background: transparent; color: #edf9f0; font-size: .875rem; font-weight: 650; }
 .code-toolbar button:hover { background: #3c5f51; }
 .code-block pre { margin: 0; border-radius: 0; }
+.platform-toolbar { gap: .5rem; padding: .35rem .7rem .35rem .5rem; }
+.platform-tablist { display: flex; gap: .25rem; }
+.code-toolbar .platform-tab { min-height: 2rem; padding: .2rem .65rem; border-color: transparent; }
+.code-toolbar .platform-tab[aria-selected="true"] { border-color: #dcefe1; background: #dcefe1; color: #19392b; }
+.platform-toolbar button:focus-visible { outline-color: #d7f2df; outline-offset: .12rem; }
+.platform-shell { padding: .65rem 1rem 0; color: #b9d3c7; font: 650 .78rem var(--mono); }
+.platform-code pre { padding-top: .52rem; }
+.platform-code.has-tabs .platform-name { display: none; }
+.platform-code:not(.has-tabs) [data-platform-panel] + [data-platform-panel] { border-top: 1px solid #49645b; }
+.platform-code [role="tabpanel"]:focus-visible { outline: 2px solid #b9e5c6; outline-offset: -3px; }
 
 .pager { position: sticky; z-index: 3; bottom: 0; display: flex; justify-content: space-between; align-items: center; gap: .6rem; margin-top: .85rem; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: .7rem; background: var(--white); box-shadow: 0 -6px 18px #1f352b0c; }
 .button { display: inline-flex; min-height: 2.6rem; justify-content: center; align-items: center; padding: .48rem .9rem; border: 1px solid transparent; border-radius: .42rem; font-size: .95rem; font-weight: 700; line-height: 1.25; text-align: center; text-decoration: none; }
@@ -176,6 +217,7 @@ a.code-language:hover { color: #fff; }
   .nav-group a { min-height: 2.45rem; }
   .hero { padding: 1.2rem; }
   .hero h1 { max-width: 15ch; }
+  .photo-pair { grid-template-columns: 1fr; }
   .site-footer { padding: .5rem .75rem 1rem; }
 }
 
@@ -189,9 +231,13 @@ a.code-language:hover { color: #fff; }
   .topbar, .sidebar, .pager, .site-footer, .code-toolbar, .hero-button, .hero-graphic { display: none !important; }
   .workspace { display: block; padding: 0; }
   .lesson[hidden] { display: block !important; }
+  .platform-code [data-platform-panel][hidden] { display: block !important; }
+  .platform-code.has-tabs .platform-name { display: inline !important; }
   .lesson + .lesson { break-before: page; }
   .hero { min-height: 0; background: white; color: black; }
   .hero h1 { max-width: none; }
-  .hero .eyebrow, .hero-copy > p:not(.eyebrow) { color: black; }
+  .hero .eyebrow, .hero-copy > p:not(.eyebrow), .hero .learning-outcomes, .hero .learning-outcomes li::marker { color: black; }
+  .hero .learning-outcomes { background: white; }
+  .learning-outcomes { break-inside: avoid; }
   .lesson-body { border: 0; }
 }
