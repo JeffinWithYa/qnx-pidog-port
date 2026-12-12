@@ -429,3 +429,71 @@ As soon as A prints `local working`, press Ctrl-C in B. A should report `peer le
 [^7]: [PiCar model and ROS setup](https://github.com/JeffinWithYa/qnx-picar-port/blob/8f1aa4970e4c3d8296b2f59dd890853456da32ac/docs/codelab.md#13-give-the-picar-a-local-llm-mission)
 [^8]: [ROS 2 Jazzy QoS policies](https://github.com/ros2/ros2_documentation/blob/jazzy/source/Concepts/Intermediate/About-Quality-of-Service-Settings.rst)
 [^9]: [QNX OS for Safety](https://qnx.software/en/software/products-and-solutions/qnx-os-and-os-for-safety)
+
+## 19. Stop PiDog after the agent crashes
+
+> ### Learning outcomes
+>
+> - Kill the local tool-calling agent while PiDog is walking forward.
+> - Follow a front sonar reading through QNX IPC to the next gait decision.
+> - Verify that a reading taken after the agent’s exit stopped the walk.
+
+Ask the agent to walk forward for up to **30 seconds**. The agent requests the walk, then a separate `pidog-native` process decides whether each gait frame can proceed. One second after the first forward frame completes, the demo runner kills the agent. Your cue to introduce the obstacle is the line confirming agent exit. A front echo at **30 cm or less** should end the walk.
+
+### Rehearse with simulated servos
+
+Rebuild and deploy the full chapter 4 bundle. This exercise uses the current native controller and its matching Python gait worker. Start with a fixed tool choice and simulated sonar. The simulated path starts clear at 42 cm and presents an obstacle at 12 cm about five seconds after walking starts. [Build and deploy](#4-build-and-deploy-the-pidog-port) · [Demo runner](../lab/missions/fault_demo.py) · [Tool-calling agent](../lab/missions/dog_agent.py)
+
+```sh
+cd ~/pidog-lab/pidog-qnx
+python3 -m lab.missions.fault_demo --replay
+```
+
+Try the same run with a clear simulated path. PiDog should report `reason=deadline`. It reserves the final 500 ms of the 30-second walking budget for a gait frame already in progress. Settling can finish afterward. Expect `result=INCONCLUSIVE` for the obstacle test. To test a missing echo before the first gait frame, substitute `no-echo` for `clear`.
+
+```sh
+python3 -m lab.missions.fault_demo --replay --scenario clear
+```
+
+For a workstation rehearsal, run these commands from the repository root in Linux or WSL. The host controller uses the same obstacle decision with simulated servo and sensor I/O.
+
+```sh
+make host-native
+python3 -m lab.missions.fault_demo --controller ./build/pidog-native-host --replay
+```
+
+### Run the walk on PiDog
+
+1. Start the chapter 17 Qwen server on loopback port 8085. From the deployed directory, run `python3 -m lab.missions.fault_demo` to try the live model with simulated servos. [Model setup](#17-give-pidog-a-tool-calling-agent)
+2. Put the calibrated dog on a level floor, facing along a clear path with a reflecting surface ahead. The worker uses this dog’s saved servo offsets, stands the dog and centers its head. From the same directory, verify `./pidog-native --hardware sonar` with a flat board at head height, first beyond 30 cm and then inside 30 cm. Remove the board, stop other motion programs and keep the HAT switch within reach. [Servo calibration](#11-follow-a-servo-command-from-angle-to-pulse) · [Sonar exercise](#6-time-an-ultrasonic-echo-with-qnx-gpio)
+3. Run the command below. Once `event=agent_exit` appears, slide the board into the front beam from the side, within 30 cm and clear of the legs. Watch the dog stop advancing and settle. Remove the board and confirm it stays put. Ctrl+C ends a trial early.
+
+```sh
+python3 -m lab.missions.fault_demo --hardware --arm
+```
+
+| Evidence in order | What to check |
+| --- | --- |
+| `event=moving` | The calibrated worker acknowledged the first forward gait frame. |
+| `event=agent_exit` | The runner confirmed `SIGKILL` on the tool-calling agent’s PID. Qwen’s model server has its own PID and can serve the next trial. |
+| `event=stopped reason=obstacle` | The native controller withheld the next forward frame and the worker acknowledged settling. Read the decisive `range_cm` and `sample_ns`. |
+| `result=PASS` | Check that `sample_ns` exceeds the exit line’s `confirmed_ns`. On hardware, also record whether PiDog stopped before reaching the board. |
+
+If Qwen chooses `hold`, the runner leaves the dog parked. A tilted body, missing echo or obstacle already in the beam can also keep the dog from taking its first step. A clear path can take it all the way to its time limit. Read the stop reason and use a fresh run to repeat the obstacle trial.
+
+**Verified simulator run.** With live Qwen3.5-0.8B (Q8_0) and simulated robot I/O on Linux, the runner confirmed the agent’s exit at `93589219683` ns. The obstacle check began at `97583211863` ns and produced `result=PASS post_fault_obstacle_cm=12`.
+
+### Follow one gait frame through QNX
+
+The agent and the controller run in separate address spaces. In the runner, Python’s `agent.kill()` uses POSIX `kill()` to send `SIGKILL` to that child PID. `agent.wait()` confirms the exit. The controller can still trigger GPIO 4 and read the echo on GPIO 17 by calling `MsgSend()` on the QNX GPIO resource manager. Before a transfer it uses `TimerTimeout()` to request a timeout for sending the request and awaiting a reply. [QNX process isolation](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.sys_arch/topic/kernel_THREADSANDPRO.html) · [QNX kill()](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/k/kill.html) · [QNX TimerTimeout()](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/t/timertimeout.html)
+
+```cpp native/dog_qnx.cpp
+void bound_transfer()
+{
+    const std::uint64_t wait_ns = 20'000'000;
+    if (TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY,
+                     nullptr, &wait_ns, nullptr) == -1) check(errno, "TimerTimeout");
+}
+```
+
+The 20 ms timeout applies to an individual IPC transfer. Before requesting each forward frame, the controller needs a fresh echo beyond the threshold and time left in its budget. The gait worker checks a fresh, calibrated IMU sample and holds the gait if pitch or roll exceeds 25°. Otherwise it executes one frame, acknowledges it, then waits. That leaves at most one forward frame in progress if the board enters the beam between readings. The stop report follows the worker’s settle acknowledgment. [Native controller](../native/dog_lab.cpp) · [GPIO and worker IPC](../native/dog_qnx.cpp) · [Calibrated gait worker](../qnx_pidog/codelab_motion.py)

@@ -3,13 +3,14 @@
 from pathlib import Path
 import subprocess
 import sys
+import time
 
 
 def main():
     executable = str(Path(sys.argv[1]).resolve())
 
-    def run(*args, status=0):
-        result = subprocess.run([executable, *args], capture_output=True, text=True, timeout=5)
+    def run(*args, status=0, timeout=5):
+        result = subprocess.run([executable, *args], capture_output=True, text=True, timeout=timeout)
         if result.returncode != status:
             raise AssertionError((args, result.returncode, result.stderr))
         return result.stdout
@@ -34,7 +35,23 @@ def main():
     run("--hardware", "capstone", "--blocked", status=2)
     run("sonar", "--blocked", status=2)
     run("unknown", status=2)
-    print("C++ peripheral probes, clear/blocked missions and CLI checks passed")
+    for scenario, reason, status in [("blocked", "obstacle", 0), ("no-echo", "no_echo", 1)]:
+        output = run("guarded-forward", "--scenario", scenario, status=status)
+        assert "event=moving" not in output and "frames=0" in output, output
+        assert f"event=stopped reason={reason} " in output, output
+    run("--hardware", "guarded-forward", "--scenario", "demo-obstacle", status=2)
+    for scenario, seconds, reason in [("demo-obstacle", 5, "obstacle"), ("clear", 30, "deadline")]:
+        started = time.monotonic()
+        lines = run("guarded-forward", "--scenario", scenario, timeout=seconds + 5).splitlines()
+        moving, stopped = (dict(field.split("=") for field in line.split()) for line in lines)
+        # The guarded walk reserves its final 500 ms for the last frame's acknowledgement.
+        assert time.monotonic() - started >= (seconds - 0.5 if reason == "deadline" else seconds)
+        assert moving["event"] == "moving" and float(moving["range_cm"]) > 30
+        assert stopped["event"] == "stopped" and stopped["reason"] == reason
+        assert int(stopped["sample_ns"]) > int(moving["sample_ns"]) and int(stopped["frames"]) > 1
+        if reason == "obstacle":
+            assert float(stopped["range_cm"]) <= 30
+    print("C++ peripheral probes, capstone, guarded walk and CLI checks passed")
 
 
 if __name__ == "__main__":

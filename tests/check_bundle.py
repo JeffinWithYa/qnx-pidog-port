@@ -26,8 +26,8 @@ def main():
         assert ROOT == bundle, "the integration test must import the staged port"
         assert (bundle / "LICENSE.sunfounder").is_file()
         missions = bundle / "lab/missions"
-        for name in ("agent.py", "dog_agent.py", "survey.cpp", "zero.conf", "ros2/fastdds-qnx.xml",
-                     "ros2/UPSTREAM", "ros2/LICENSE", "ros2/qnx_robot_mission/CMakeLists.txt",
+        for name in ("agent.py", "dog_agent.py", "fault_demo.py", "survey.cpp", "zero.conf",
+                     "ros2/fastdds-qnx.xml", "ros2/UPSTREAM", "ros2/LICENSE", "ros2/qnx_robot_mission/CMakeLists.txt",
                      "ros2/qnx_robot_mission/msg/MissionStatus.msg",
                      "ros2/qnx_robot_mission/src/mission_peer.cpp"):
             assert (missions / name).is_file(), name
@@ -88,12 +88,27 @@ def main():
         controller, worker = socket.socketpair()
         with controller, worker:
             controller.settimeout(2)
-            controller.sendall(b"PFFLS")
+            requests = b"PFFLWGGGS"
+            controller.sendall(requests)
             staged_dog = motion_dog()
             assert not hasattr(staged_dog, "_sonar_stop")
             serve(worker, staged_dog)
-            assert b"".join(controller.recv(1) for _ in range(5)) == b"PFFLS"
+            assert b"".join(controller.recv(1) for _ in requests) == requests
             assert staged_dog._closed
+        # Raw level fixture + this saved accelerometer offset gives a calibrated
+        # pitch over 25 degrees. The motion worker must withhold the gait frame.
+        config = Path(os.environ["PIDOG_CONFIG"])
+        original = config.read_text(encoding="utf-8")
+        config.write_text(original + "\nimu_acc_offset = [0, 17000, 0]\nimu_gyro_offset = [0, 0, 0]\n",
+                          encoding="utf-8")
+        configure(SimTransport())
+        controller, worker = socket.socketpair()
+        with controller, worker:
+            controller.settimeout(2)
+            controller.sendall(b"WGS")
+            serve(worker, motion_dog())
+            assert b"".join(controller.recv(1) for _ in range(3)) == b"WTS"
+        config.write_text(original, encoding="utf-8")
         # Recorded tool calls drive the agent's PiDog tools through upstream Pidog.
         calls = [["set_posture", {"posture": "sit"}], ["wag_tail", {"times": 2}], ["look_around", {}],
                  ["head_gesture", {"gesture": "nod"}], ["set_lights", {"style": "breath", "color": "blue"}],

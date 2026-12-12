@@ -30,6 +30,20 @@ def start_motion(dog):
             thread.start()
 
 
+def read_distance_fresh(dog):
+    """Trigger one physical measurement, serialized with the background sampler."""
+    with dog.sensory_lock:
+        if getattr(dog, "ultrasonic", None) is None or dog._sonar_stop.is_set():
+            return -1.0
+        try:
+            dog.distance.value = float(dog.ultrasonic.read())
+            dog.sonar_error = None
+        except OSError as exc:
+            dog.sonar_error = str(exc)
+            dog.distance.value = -1.0
+        return round(dog.distance.value, 2)
+
+
 def start_sonar(dog):
     old = getattr(dog, "_sonar_stop", None)
     if old is not None:
@@ -39,20 +53,17 @@ def start_sonar(dog):
     if os.environ.get("PIDOG_SONAR") == "i2c":
         dog.ultrasonic = I2CUltrasonic()
     else:
-        dog.ultrasonic = Ultrasonic(Pin("D1"), Pin("D0"))
+        # A 300 cm round trip produces an echo pulse of about 17.5 ms.
+        dog.ultrasonic = Ultrasonic(Pin("D1"), Pin("D0"), timeout=0.020)
 
     def sample():
         try:
             while not dog._sonar_stop.is_set():
-                try:
-                    dog.distance.value = float(dog.ultrasonic.read())
-                    dog.sonar_error = None
-                except OSError as exc:
-                    dog.sonar_error = str(exc)
-                    dog.distance.value = -1.0
+                read_distance_fresh(dog)
                 dog._sonar_stop.wait(0.060)
         finally:
-            dog.ultrasonic.close()
+            with dog.sensory_lock:
+                dog.ultrasonic.close()
 
     dog.sensory_process = Thread(target=sample, name="pidog-sonar", daemon=True)
     dog.sensory_process.start()
@@ -186,6 +197,7 @@ def setup_class(cls):
                                                   Path(__file__).resolve().parent.parent / "sounds"))) + "/"
     cls.action_threads_start = start_motion
     cls.sensory_process_start = start_sonar
+    cls.read_distance_fresh = read_distance_fresh
     cls.stop_and_lie = stop_and_lie
     cls.close = close
     cls.head_move = head_move

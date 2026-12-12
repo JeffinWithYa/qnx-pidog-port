@@ -65,7 +65,7 @@ private:
 };
 
 // A local socketpair connects the course controller to the calibrated motion runtime.
-// stdin is bidirectional in the worker. Its ordinary stdout still goes to the terminal.
+// stdin is bidirectional in the worker.
 class MotionWorker {
 public:
     ~MotionWorker()
@@ -77,17 +77,21 @@ public:
         kill(pid_, SIGKILL);
         reap_within(1s);
     }
-    void perform(Action action)
+    MotionResult perform(Action action)
     {
-        if (fd_ == -1) start();
+        if (fd_ == -1) start(action == Action::stand_ready);
         char request = static_cast<char>(action);
         if (send(fd_, &request, 1, MSG_NOSIGNAL) != 1) check(errno, "send motion action");
         pollfd reply{fd_, POLLIN, 0};
-        const int ready = poll(&reply, 1, 30'000);
+        const int ready = poll(&reply, 1, action == Action::gait_frame ? frame_timeout.count() : 30'000);
         if (ready <= 0) check(ready ? errno : ETIMEDOUT, "wait for motion completion");
         char completed = 0;
-        if (recv(fd_, &completed, 1, 0) != 1 || completed != request)
+        if (recv(fd_, &completed, 1, 0) != 1)
             throw std::runtime_error("calibrated motion worker failed");
+        if (completed == request) return MotionResult::completed;
+        if (action == Action::gait_frame && completed == 'T') return MotionResult::tilted;
+        if (action == Action::gait_frame && completed == 'I') return MotionResult::imu_unavailable;
+        throw std::runtime_error("unexpected motion worker acknowledgment");
     }
 private:
     bool reap_within(std::chrono::seconds grace)
@@ -100,7 +104,7 @@ private:
         }
         return false;
     }
-    void start()
+    void start(bool guarded_walk)
     {
         int sockets[2];
         if (socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) == -1) check(errno, "socketpair");
@@ -111,6 +115,10 @@ private:
             if (!status) status = posix_spawn_file_actions_adddup2(&files, sockets[1], STDIN_FILENO);
             if (!status && sockets[1] != STDIN_FILENO)
                 status = posix_spawn_file_actions_addclose(&files, sockets[1]);
+            // Upstream initialization prints partial, buffered lines. Keep the guard's
+            // machine-readable stdout independent of those worker diagnostics.
+            if (!status && guarded_walk)
+                status = posix_spawn_file_actions_adddup2(&files, STDERR_FILENO, STDOUT_FILENO);
             char python[] = "python3", module[] = "-m", name[] = "qnx_pidog.codelab_motion";
             char* argv[] = {python, module, name, nullptr};
             if (!status) status = posix_spawnp(&pid_, python, &files, nullptr, argv, environ);
@@ -213,7 +221,7 @@ public:
         reset_ears();
         return packet;
     }
-    void act(Action action) override { worker_.perform(action); }
+    MotionResult act(Action action) override { return worker_.perform(action); }
     void pause(std::chrono::milliseconds duration) override { std::this_thread::sleep_for(duration); }
 private:
     unsigned gpio(GpioOp operation, unsigned pin, unsigned value = 0)

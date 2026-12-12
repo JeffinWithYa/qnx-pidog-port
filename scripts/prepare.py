@@ -44,6 +44,7 @@ def integrate(stage):
         ("from robot_hat import utils", "from qnx_pidog import hat as utils"),
     ])
     edit(upstream / "pidog.py", [
+        ("from time import sleep, time", "from time import monotonic, sleep, time"),
         ("from multiprocessing import Process, Value, Lock",
          "from threading import Lock\nfrom types import SimpleNamespace\nfrom pathlib import Path"),
         ("import numpy as np\n", ""),
@@ -77,8 +78,22 @@ def integrate(stage):
          ""),
         ("self.pitch = atan(ay/sqrt(ax*ax+az*az))*57.2957795",
          "self.pitch = atan2(ay, sqrt(ax*ax+az*az))*57.2957795"),
+        ("        if not self.load_imu_offsets():",
+         "        calibration_valid = True\n        if not self.load_imu_offsets():"),
+        ("                if data == False:\n                    break\n\n"
+         "                self.accData, self.gyroData = data",
+         "                if data == False:\n                    calibration_valid = False\n                    break\n\n"
+         "                self.accData, self.gyroData = data\n"
+         "                calibration_valid = calibration_valid and any(self.accData)"),
+        ("while not self.exit_flag:\n            try:\n                data = self.imu._sh3001_getimudata()",
+         "while not self.exit_flag:\n            try:\n                sampled_at = monotonic()\n"
+         "                data = self.imu._sh3001_getimudata()"),
+        ("                self.accData[0] += self.imu_acc_offset[0]",
+         "                valid_accel = calibration_valid and any(self.accData)\n"
+         "                self.accData[0] += self.imu_acc_offset[0]"),
         ("self.roll = atan(az/sqrt(ax*ax+ay*ay))*57.2957795",
-         "self.roll = atan2(az, sqrt(ax*ax+ay*ay))*57.2957795"),
+         "self.roll = atan2(az, sqrt(ax*ax+ay*ay))*57.2957795\n"
+         "                self.imu_tilt_sample = (sampled_at, ax, self.pitch, self.roll) if valid_accel else None"),
         ("roll = self.rpy[0]\n        if pitch is None:",
          "roll = self.rpy[0] * 180 / pi\n        if pitch is None:"),
         ("pitch = self.rpy[1]\n        if yaw is None:",

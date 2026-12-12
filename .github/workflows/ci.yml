@@ -40,6 +40,10 @@ jobs:
           python3 lab/driver/build.py --host-test
       - run: python scripts/prepare.py --output build/sim
       - run: python tests/check_bundle.py build/sim
+      - name: Verify the bundled agent crash and post-crash ultrasonic stop
+        if: runner.os == 'Linux'
+        working-directory: build/sim
+        run: python -m lab.missions.fault_demo --replay --controller ../pidog-native-host
       - name: Run the codelab peripheral probes
         working-directory: build/sim
         shell: bash

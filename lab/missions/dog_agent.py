@@ -452,6 +452,8 @@ def main():
     parser.add_argument("--hardware", action="store_true", help="move the physical PiDog")
     parser.add_argument("--config", type=Path, help="servo calibration file (default ~/.config/pidog/pidog.conf)")
     parser.add_argument("--model-port", type=int, default=8085)
+    parser.add_argument("--fault-demo-agent", choices=("live", "replay"),
+                        help="request the guarded-forward demo tool through the supervisor")
     parser.add_argument("--task", help="run one task and exit")
     parser.add_argument("--replay", help='JSON list of tool calls, or a .json file, used instead of the model')
     parser.add_argument("--budget", type=int, choices=range(10, 301), default=150, metavar="SECONDS")
@@ -460,6 +462,12 @@ def main():
                         help="gait cycles allowed per task")
     parser.add_argument("--clearance", type=float, default=30.0, help="minimum echo before a forward step, cm")
     args = parser.parse_args()
+    if args.fault_demo_agent:
+        from lab.missions.fault_demo import agent_request
+        try:
+            return agent_request(chat, args.model_port, args.fault_demo_agent)
+        except (OSError, ValueError) as error:
+            raise SystemExit(f"Agent held: {error}") from None
     if not 1 <= args.model_port <= 65535 or not 15 <= args.clearance <= 200:
         parser.error("use a valid model port and a clearance of 15 to 200 cm")
     if args.hardware and platform.system() != "QNX":

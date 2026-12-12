@@ -2,12 +2,15 @@ import errno
 import os
 from pathlib import Path
 import tempfile
-from threading import Event, Thread
+from threading import Event, Lock, Thread
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 import wave
 
 from qnx_pidog.__main__ import diagnostic
+from qnx_pidog.codelab_motion import frame_hold
+from qnx_pidog.compat import read_distance_fresh
 from qnx_pidog.ears import SoundDirection
 from qnx_pidog.hat import Servo, configure, fileDB, get_battery_voltage, pulse_ticks
 from qnx_pidog.media import tone
@@ -20,6 +23,35 @@ class ProtocolTests(unittest.TestCase):
     def setUp(self):
         self.bus = SimTransport()
         configure(self.bus)
+
+    def test_fresh_sonar_triggers_one_locked_read_even_with_a_cached_echo(self):
+        captured = []
+        def sonar():
+            self.assertTrue(dog.sensory_lock.locked())
+            captured.append(True)
+            return 127.46
+
+        dog = SimpleNamespace(sensory_lock=Lock(), _sonar_stop=Event(), distance=SimpleNamespace(value=135),
+                              ultrasonic=SimpleNamespace(read=sonar))
+        self.assertEqual(read_distance_fresh(dog), 127.46)
+        self.assertEqual(dog.distance.value, 127.46)
+        self.assertEqual(captured, [True])
+        dog._sonar_stop.set()
+        self.assertEqual(read_distance_fresh(dog), -1)
+        self.assertEqual(captured, [True])
+
+    def test_gait_requires_a_fresh_calibrated_tilt(self):
+        dog = SimpleNamespace(imu_thread=SimpleNamespace(is_alive=lambda: True), imu_fail_count=0)
+        self.assertEqual(frame_hold(dog), b"I")
+        with patch("qnx_pidog.codelab_motion.monotonic", return_value=1):
+            for sample, expected in [
+                ((0.74, -16384, 0, 0), b"I"), ((1, -16384, float("nan"), 0), b"I"),
+                ((1, 16384, 0, 0), b"T"), ((1, -16384, -25.1, 0), b"T"), ((1, -16384, 0, 25), None)
+            ]:
+                dog.imu_tilt_sample = sample
+                self.assertEqual(frame_hold(dog), expected)
+            dog.imu_fail_count = 1
+            self.assertEqual(frame_hold(dog), b"I")
 
     def test_servo_registers_and_shared_timer(self):
         first, second = Servo("P4"), Servo(5)

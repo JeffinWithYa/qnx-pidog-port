@@ -7,6 +7,7 @@
 > - Write a QNX resource manager that serves PiDog’s IMU to other programs.
 > - Give PiDog a typed task that a local language model carries out with PiDog-specific tool calls.
 > - Verify that PiCar and PiDog complete a shared mission over ROS 2.
+> - Verify that the ultrasonic controller stops PiDog after the local AI agent crashes.
 
 We ported the motion, sensor and media code from SunFounder’s original PiDog kit libraries to QNX 8. On Raspberry Pi OS, the **pidog** Python library provides dog commands such as `do_action("sit")`. It uses SunFounder’s **Robot HAT** library to send each servo angle through the add-on board. Our port keeps the upstream Python calls and their 21 motion presets, and implements the hardware access through QNX device services. A C++ controller reads the same peripherals directly.
 

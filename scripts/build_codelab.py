@@ -42,6 +42,7 @@ TOPICS = {
     "16": ("Local LLM Integration", "Qwen2.5 with llama.cpp"),
     "17": ("Local LLM Integration", "PiDog tool-calling agent"),
     "18": ("Local LLM Integration", "Multi-robot collaboration over ROS 2"),
+    "19": ("Fault tolerance", "Obstacle stop after an agent crash"),
 }
 # Section anchors from the earlier edition of the course keep working as links.
 ALIASES = {

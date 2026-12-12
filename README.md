@@ -11,6 +11,8 @@ Each peripheral gets its own lesson, from wire bytes to a QNX client. You then
 build an IMU resource manager and combine touch, range and calibrated motion.
 The Local LLM Integration lessons serve Qwen2.5 with llama.cpp on the Pi, give
 PiDog a tool-calling agent, and coordinate a handoff with PiCar over ROS 2 Jazzy.
+The [fault tolerance lesson](docs/codelab-missions.md#19-stop-pidog-after-the-agent-crashes)
+starts a 30-second walk, kills the agent and tests the ultrasonic stop.
 The [setup and peripheral lessons](docs/codelab.md), [driver workshop](docs/codelab-driver.md)
 and [local LLM lessons](docs/codelab-missions.md) build into one browser course.
 The [hardware compatibility matrix](docs/compatibility.md) records what ran

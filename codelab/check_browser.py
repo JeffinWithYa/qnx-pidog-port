@@ -10,6 +10,7 @@ from playwright.sync_api import expect, sync_playwright
 
 SITE = Path(__file__).resolve().parent.parent / "build/codelab"
 WALKTHROUGHS = (
+    ("Obstacle stop after an agent crash", "native/dog_qnx.cpp", "TimerTimeout("),
     ("PiDog tool-calling agent", "lab/missions/dog_agent.py", "tool_call_id"),
     ("Head touch", "native/dog_qnx.cpp", "gpio(read_level, rear)"),
     ("Ultrasonic ranging", "native/dog_qnx.cpp", "wait_echo(true)"),
@@ -33,14 +34,14 @@ def check_desktop(browser, url):
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(url)
-        expect(page.locator("[data-lesson]")).to_have_count(19)
+        expect(page.locator("[data-lesson]")).to_have_count(20)
         expect(page.locator("h1")).to_have_text("Build and control PiDog with C++ on QNX")
         expect(page.get_by_role("region", name="Learning outcomes").first).to_contain_text("tool calls")
         expect(page.get_by_role("link", name="Overview")).to_have_attribute("aria-current", "step")
         page.get_by_role("link", name="Start codelab").click()
         flash = page.locator('[id="1-flash-qnx-on-the-raspberry-pi"]')
         expect(flash.get_by_role("heading", name="Flash QNX on the Raspberry Pi")).to_be_visible()
-        expect(page.locator("#progress-label")).to_have_text("1 of 19 complete")
+        expect(page.locator("#progress-label")).to_have_text("1 of 20 complete")
         expect(flash.get_by_role("region", name="Learning outcomes")).to_be_visible()
         expect(flash.get_by_role("link", name="flash and boot the Raspberry Pi 5 Quick Start image")).to_have_attribute(
             "href", "https://youtu.be/zrk8L-q_fCU")
@@ -75,7 +76,7 @@ def check_desktop(browser, url):
         assert copied == panel.locator("code").text_content()
         expect(page.get_by_role("tab", name="Linux", selected=True)).to_have_count(2)
         page.reload()
-        expect(page.locator("#progress-label")).to_have_text("2 of 19 complete")
+        expect(page.locator("#progress-label")).to_have_text("2 of 20 complete")
         expect(windows).to_have_attribute("aria-selected", "true")
         page.get_by_role("button", name="Previous").click()
         expect(page.get_by_role("heading", name="Flash QNX on the Raspberry Pi")).to_be_visible()
@@ -142,6 +143,8 @@ def check_mobile(browser, url):
         expect(page.get_by_role("heading", name="Write a QNX resource manager for the SH3001 IMU")).to_be_visible()
         toggle.click()
         page.get_by_role("link", name="Multi-robot collaboration over ROS 2").click()
+        page.get_by_role("button", name="Next lesson").click()
+        expect(page.get_by_role("heading", name="Stop PiDog after the agent crashes")).to_be_visible()
         page.get_by_role("button", name="Finish codelab").click()
         expect(page.locator("#finish-notice")).to_have_text("Final lesson completed. 17 lessons remain.")
     finally:
@@ -161,7 +164,7 @@ def check_offline(browser):
                 assert (SITE / href.split("#")[0]).is_file(), href
         with ZipFile(SITE / "pidog-lab-sources.zip") as workbook:
             for name in ("lab/driver/build.py", "native/transport.c", "lab/missions/survey.cpp",
-                         "lab/missions/dog_agent.py", "Makefile"):
+                         "lab/missions/dog_agent.py", "lab/missions/fault_demo.py", "Makefile"):
                 assert name in workbook.namelist(), name
         with ZipFile(SITE.parent / "pidog-cpp-codelab.zip") as course:
             assert course.read("index.html") == (SITE / "index.html").read_bytes()
