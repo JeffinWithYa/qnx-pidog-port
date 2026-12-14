@@ -1,51 +1,119 @@
 # PiDog on QNX 8
 
-Run SunFounder PiDog on a Raspberry Pi with QNX 8.0. The port preserves the
-upstream Python entry point, `from pidog import Pidog`, and its 21 motion
-presets. QNX resource managers handle I²C and SPI. The target image's
-`rpi_gpio` module handles the touch pads, ultrasonic trigger and echo, and the
-sound module's ready line.
+Run a SunFounder PiDog on a Raspberry Pi 5 with a standalone C++17 controller.
+The same code runs against a simulated board on Linux and the QNX I²C, SPI and
+GPIO resource managers on the Pi. The [motion controller](native/dog_motion.cpp)
+turns foot coordinates into hip and knee angles, applies the robot’s calibration
+and sends PWM commands to all twelve servos. A guarded walk checks sonar and
+body tilt before each forward frame.
 
-The C++ codelab starts with flashing QNX and deploying an AArch64 executable.
-Each peripheral gets its own lesson, from wire bytes to a QNX client. You then
-build an IMU resource manager and combine touch, range and calibrated motion.
-The Local LLM Integration lessons serve Qwen2.5 with llama.cpp on the Pi, give
-PiDog a tool-calling agent, and coordinate a handoff with PiCar over ROS 2 Jazzy.
-The [fault tolerance lesson](docs/codelab-missions.md#19-stop-pidog-after-the-agent-crashes)
+The [PiDog codelab](https://jeffinwithya.github.io/qnx-pidog-port/) starts with flashing QNX and deploying an AArch64 executable.
+Chapters 1–14 cover sensors, gait generation, multimedia and a C++ IMU
+resource manager. The core exercises run without Python or the upstream kit.
+[Chapter 15](docs/codelab-missions.md#15-run-a-local-llm-on-pidog)
+uses the QNX port of llama.cpp to serve Qwen3.5 0.8B on the Pi 5 CPU.
+Ask PiDog to sit and wag its tail three times, then check the two tool results.
+Chapter 16 simulates the orchard patrol with the [PiCar codelab](https://jeffinwithya.github.io/qnx-picar-port/). Replay it in the browser or run the
+PiCar client and PiDog inspection service on one or two QNX boards over ROS 2.
+PiDog measures the simulated range, walks to a 10 cm gap, sits and howls.
+For a supervised run on the physical robots, follow [chapter 16, steps 7 and 8](docs/codelab-missions.md#16-multi-robot-collaboration-over-ros-2).
+Use **Pause both robots** when PiDog finishes. PiCar can keep driving.
+The [fault tolerance lesson](docs/codelab-missions.md#17-stop-pidog-after-the-agent-crashes)
 starts a 30-second walk, kills the agent and tests the ultrasonic stop.
-The [setup and peripheral lessons](docs/codelab.md), [driver workshop](docs/codelab-driver.md)
-and [local LLM lessons](docs/codelab-missions.md) build into one browser course.
+The [web app lesson](docs/codelab-missions.md#18-deploy-pidog--picar-patrol)
+shows how to run PiDog + PiCar Patrol from the PiCar checkout and
+check PiDog’s camera feed over SSH with the robot paused.
+In [chapter 19, Mender OTA updates](docs/codelab-mender.md), sign a setting
+that changes the C++ tail command from three wags to five. Test rejection of
+unsigned and untrusted updates, then roll back to three. You can rehearse
+the decisions in the browser without a robot.
+The [setup and peripheral lessons](docs/codelab.md), [driver workshop](docs/codelab-driver.md),
+[mission lessons](docs/codelab-missions.md) and [Mender lab](docs/codelab-mender.md)
+build into one browser course.
 The [hardware compatibility matrix](docs/compatibility.md) records what ran
 on the board. See [Preview the codelab](#preview-the-codelab) to open it offline.
 
-## Build
+## Run the C++ codelab
 
-Use QNX SDP 8.0 with the AArch64 toolchain, Git, GNU Make and Python 3.11 or
-later on the development host. Use a QNX 8.0 Raspberry Pi Quick Start Target
-Image with Python and Raspberry Pi GPIO support on the target. Development
-and target bring-up have used Raspberry Pi 5.
+From the checkout root on Linux or WSL, use GNU Make and a C++17 compiler.
+The simulator accepts the same commands as the board. It never opens hardware.
 
 ```sh
-git clone https://github.com/JeffinWithYa/qnx-pidog-port.git
-cd qnx-pidog-port
-source ~/qnx800/qnxsdp-env.sh
-make
+make test-native test-imu
+./build/pidog-native-host gait
+./build/pidog-native-host capstone --blocked
+./build/pidog-native-host guarded-forward --scenario tilt
+```
+
+`gait` prints 49 CSV rows of eight joint angles. The blocked task completes
+one cycle before settling. The tilt trial deliberately exits with a nonzero
+status and `frames=0`. [Chapter 11](docs/codelab.md#11-combine-touch-range-and-gait-into-one-task)
+walks through the inverse kinematics and a change to the foot trajectory.
+
+## Build
+
+Activate QNX SDP 8.0 in the checkout root. On Linux, use
+`source ~/qnx800/qnxsdp-env.sh`. In Windows Command Prompt, use
+`call "%USERPROFILE%\qnx800\qnxsdp-env.bat"`. The commands below use the
+`pidog-qnx` SSH alias from [chapter 1](docs/codelab.md#ssh-alias).
+
+```sh
+make native
+ssh pidog-qnx "mkdir -p pidog-lab/pidog-qnx"
+scp -O build/pidog-native pidog-qnx:pidog-lab/pidog-qnx/
+ssh pidog-qnx
+```
+
+On PiDog, compare the simulated battery reading with a stationary hardware check.
+
+```sh
+cd ~/pidog-lab/pidog-qnx
+chmod u+x pidog-native
+./pidog-native battery
+./pidog-native --hardware doctor
+./pidog-native gait
+./pidog-native capstone --blocked
+```
+
+Simulation is the default. Run `./pidog-native wag` to rehearse the tail
+sequence. Each run reads `/data/pidog/wag-count`, which accepts one digit
+from 1 to 5 and defaults to 3 if missing. Use `PIDOG_WAG_COUNT_FILE`
+for a local test file. For the physical demo, follow [Servo PWM, step 6](docs/codelab.md#step-6-wag-pidogs-tail-three-times).
+The command sets timer 2 and writes pulse widths only to P9. It uses this
+dog’s tail offset or zero if the default file is absent.
+
+For the C++ hardware commands `capstone` and
+`guarded-forward`, first run `./pidog-native calibration`
+and verify all twelve offsets against this dog’s `~/.config/pidog/pidog.conf`
+or `PIDOG_CONFIG`. Follow the [servo calibration](docs/codelab.md#10-follow-a-servo-command-from-angle-to-pulse)
+and floor setup in the codelab. Keep the HAT switch accessible. Run one HAT
+controller at a time.
+
+## Optional mission and Python compatibility bundle
+
+The model client, tool agent, crash runner and shared dashboard use Python.
+The kit API (`from pidog import Pidog`) and all 21 upstream presets remain
+available separately. The C++ controller needs only its executable for motion.
+To include the Python API, use Python 3.11 or later on the workstation and
+the Quick Start image with Python and Raspberry Pi GPIO support on PiDog.
+
+```sh
+make all
 python3 scripts/prepare.py --native build/libpidog-qnx.so --controller build/pidog-native --archive build/pidog-qnx.tar
 ```
 
-On Windows, run `%USERPROFILE%\qnx800\qnxsdp-env.bat` from Command Prompt.
-Use `make PYTHON=python` and pass `python` to run the preparation script.
-The native build uses `qcc -Vgcc_ntoaarch64le`. The preparation script
-fetches the [pinned SunFounder upstream revision](https://github.com/sunfounder/pidog/tree/cee4bff0874641143c1dad101a40ba88897a4c20)
+On Windows use `python` for the preparation command.
+The preparation script fetches the [pinned SunFounder upstream revision](https://github.com/sunfounder/pidog/tree/cee4bff0874641143c1dad101a40ba88897a4c20)
 and applies the port at build time. To work offline, pass
 `--upstream /path/to/pidog` for a checkout containing that commit.
 Use a fresh `--output` directory to rebuild the bundle.
 
-## Run
+### Run the compatibility bundle
 
 ```sh
-scp build/pidog-qnx.tar qnxuser@qnxpi.local:
-ssh qnxuser@qnxpi.local
+scp -O build/pidog-qnx.tar pidog-qnx:pidog-lab/
+ssh pidog-qnx
+cd ~/pidog-lab
 tar -xf pidog-qnx.tar
 cd pidog-qnx
 ./pidog-native capstone --blocked
@@ -138,13 +206,16 @@ python3 -u lab/missions/dog_agent.py --hardware --max-steps 0
 ```
 
 The first command uses the simulated Robot HAT. The second moves the head,
-tail and posture of the real dog while holding every gait cycle. `--replay`
-runs recorded tool calls without a model. Chapter 17 of the codelab covers the
-model download, server options and measured timings.
+tail and posture of the real dog while holding every gait cycle. The Python
+agent applies zero correction for missing offsets. Verify this dog’s alignment
+before running on hardware, especially if a previous calibration was lost. `--replay`
+runs recorded tool calls without a model. Chapter 15 of the codelab covers the
+model download, server setup and a complete simulated run.
 
-## Test without a robot
+## Test the optional bundle without a robot
 
 ```sh
+make test-cli
 python3 -m unittest discover -s tests -v
 python3 scripts/prepare.py --output build/sim
 python3 tests/check_bundle.py build/sim
@@ -167,10 +238,28 @@ python3 -m http.server 8765 --directory build/codelab
 ```
 
 Open `http://localhost:8765`, or open `build/codelab/index.html` directly.
+File links open on GitHub. For local copies, choose **Download lab sources**.
 Share `build/pidog-cpp-codelab.zip` for offline use. Extract it before opening
 `index.html`. It includes the source, editable driver starter, simulator and
-ROS 2 package. The QNX SDP, upstream motion bundle, target packages and model
-weights are separate prerequisites for the exercises that use them.
+ROS 2 package, plus the Mender packaging, signing and installation scripts.
+The QNX SDP, optional mission bundle, target packages, `mender-artifact` and
+model weights are separate prerequisites for the exercises that use them.
+
+### Walkthrough videos
+
+The builder looks for the finished MP4s in
+`../PiDog-Walkthrough`. Set `CODELAB_VIDEO_DIR` to use another folder with
+the same filenames. Keep the original recordings outside Git. Local videos
+are copied into the ignored `build/codelab/videos` folder and included in
+the offline course ZIP.
+
+GitHub Pages uses the YouTube IDs in [videos.json](codelab/videos.json).
+PiCar and PiDog share the flash, SSH, boot and Orchard Patrol videos.
+The player loads YouTube only when you select a video. A local build uses
+the MP4 when available and keeps a **Watch on YouTube** link in the player.
+To preview the hosted version, build into a fresh output folder with
+`CODELAB_VIDEO_DIR` set to an empty directory. When replacing a video,
+upload any matching [WebVTT file](codelab/videos) as English captions.
 
 ## License
 

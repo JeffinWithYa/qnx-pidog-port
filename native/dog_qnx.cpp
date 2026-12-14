@@ -4,20 +4,14 @@
 #include <cerrno>
 #include <cstdlib>
 #include <fcntl.h>
-#include <poll.h>
-#include <signal.h>
-#include <spawn.h>
 #include <stdexcept>
 #include <sys/iomgr.h>
 #include <sys/iomsg.h>
 #include <sys/neutrino.h>
-#include <sys/socket.h>
-#include <sys/wait.h>
 #include <system_error>
 #include <thread>
 #include <unistd.h>
 
-extern char** environ;
 extern "C" {
 int pidog_i2c_speed(int, unsigned);
 int pidog_i2c_send(int, unsigned, const std::uint8_t*, unsigned);
@@ -62,77 +56,6 @@ private:
     const char* setting_;
     const char* fallback_;
     int fd_ = -1;
-};
-
-// A local socketpair connects the course controller to the calibrated motion runtime.
-// stdin is bidirectional in the worker.
-class MotionWorker {
-public:
-    ~MotionWorker()
-    {
-        if (fd_ != -1) close(fd_); // EOF asks the worker to settle even on a sensor error.
-        if (pid_ <= 0 || reap_within(4s)) return;
-        kill(pid_, SIGTERM);
-        if (reap_within(2s)) return;
-        kill(pid_, SIGKILL);
-        reap_within(1s);
-    }
-    MotionResult perform(Action action)
-    {
-        if (fd_ == -1) start(action == Action::stand_ready);
-        char request = static_cast<char>(action);
-        if (send(fd_, &request, 1, MSG_NOSIGNAL) != 1) check(errno, "send motion action");
-        pollfd reply{fd_, POLLIN, 0};
-        const int ready = poll(&reply, 1, action == Action::gait_frame ? frame_timeout.count() : 30'000);
-        if (ready <= 0) check(ready ? errno : ETIMEDOUT, "wait for motion completion");
-        char completed = 0;
-        if (recv(fd_, &completed, 1, 0) != 1)
-            throw std::runtime_error("calibrated motion worker failed");
-        if (completed == request) return MotionResult::completed;
-        if (action == Action::gait_frame && completed == 'T') return MotionResult::tilted;
-        if (action == Action::gait_frame && completed == 'I') return MotionResult::imu_unavailable;
-        throw std::runtime_error("unexpected motion worker acknowledgment");
-    }
-private:
-    bool reap_within(std::chrono::seconds grace)
-    {
-        const auto deadline = Clock::now() + grace;
-        while (Clock::now() < deadline) {
-            const auto result = waitpid(pid_, nullptr, WNOHANG);
-            if (result == pid_ || (result < 0 && errno == ECHILD)) return true;
-            std::this_thread::sleep_for(20ms);
-        }
-        return false;
-    }
-    void start(bool guarded_walk)
-    {
-        int sockets[2];
-        if (socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) == -1) check(errno, "socketpair");
-        posix_spawn_file_actions_t files;
-        int status = posix_spawn_file_actions_init(&files);
-        if (!status) {
-            status = posix_spawn_file_actions_addclose(&files, sockets[0]);
-            if (!status) status = posix_spawn_file_actions_adddup2(&files, sockets[1], STDIN_FILENO);
-            if (!status && sockets[1] != STDIN_FILENO)
-                status = posix_spawn_file_actions_addclose(&files, sockets[1]);
-            // Upstream initialization prints partial, buffered lines. Keep the guard's
-            // machine-readable stdout independent of those worker diagnostics.
-            if (!status && guarded_walk)
-                status = posix_spawn_file_actions_adddup2(&files, STDERR_FILENO, STDOUT_FILENO);
-            char python[] = "python3", module[] = "-m", name[] = "qnx_pidog.codelab_motion";
-            char* argv[] = {python, module, name, nullptr};
-            if (!status) status = posix_spawnp(&pid_, python, &files, nullptr, argv, environ);
-            posix_spawn_file_actions_destroy(&files);
-        }
-        close(sockets[1]);
-        if (status) {
-            close(sockets[0]);
-            check(status, "spawn calibrated motion worker");
-        }
-        fd_ = sockets[0];
-    }
-    int fd_ = -1;
-    pid_t pid_ = -1;
 };
 
 // Pi Quick Start GPIO message ABI, documented in QNX's Raspberry-Pi-Hardware-Component-Samples.
@@ -181,7 +104,7 @@ public:
     unsigned battery_adc() override
     {
         const int fd = i2c();
-        const unsigned address = hat_address(fd);
+        const unsigned address = hat_address();
         const std::uint8_t request[]{0x13, 0, 0};
         bound_transfer();
         check(pidog_i2c_send(fd, address, request, 3), "request battery ADC");
@@ -195,13 +118,13 @@ public:
     std::uint8_t imu_id() override
     {
         std::uint8_t id;
-        imu_read(0x0f, &id, 1);
+        read_register(0x36, 0x0f, &id, 1);
         return id;
     }
     ImuPacket imu_sample() override
     {
         ImuPacket sample{};
-        imu_read(0x00, sample.data(), sample.size());
+        read_register(0x36, 0x00, sample.data(), sample.size());
         return sample;
     }
     std::optional<EarPacket> ears() override
@@ -221,7 +144,19 @@ public:
         reset_ears();
         return packet;
     }
-    MotionResult act(Action action) override { return worker_.perform(action); }
+    unsigned hat_address() override { return find_hat(i2c()); }
+    void write(unsigned address, const std::uint8_t* data, unsigned size) override
+    {
+        const int fd = i2c();
+        bound_transfer();
+        check(pidog_i2c_send(fd, address, data, size), "I2C write");
+    }
+    void read_register(unsigned address, std::uint8_t reg, std::uint8_t* data, unsigned size) override
+    {
+        const int fd = i2c();
+        bound_transfer();
+        check(pidog_i2c_read_register(fd, address, reg, data, size), "I2C register read");
+    }
     void pause(std::chrono::milliseconds duration) override { std::this_thread::sleep_for(duration); }
 private:
     unsigned gpio(GpioOp operation, unsigned pin, unsigned value = 0)
@@ -275,13 +210,7 @@ private:
         }
         return fd;
     }
-    void imu_read(std::uint8_t reg, std::uint8_t* data, unsigned size)
-    {
-        const int fd = i2c();
-        bound_transfer();
-        check(pidog_i2c_read_register(fd, 0x36, reg, data, size), "SH3001 register read");
-    }
-    unsigned hat_address(int fd)
+    unsigned find_hat(int fd)
     {
         if (const char* setting = std::getenv("PIDOG_HAT_ADDRESS")) {
             char* end;
@@ -305,7 +234,6 @@ private:
     std::array<bool, 28> used_{};
     bool bus_ready_ = false;
     Clock::time_point next_ping_{};
-    MotionWorker worker_;
 };
 } // namespace
 std::unique_ptr<Board> qnx_board() { return std::make_unique<QnxBoard>(); }

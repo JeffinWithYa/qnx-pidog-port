@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="668" viewBox="0 0 560 668" role="img" aria-labelledby="title desc">
+  <title id="title">How PiDog verifies a Mender release</title>
+  <desc id="desc">The signing workstation keeps the private release key. Its public key is enrolled on the Pi through a trusted setup step. Each release carries the manifest, its signature and the payload. On QNX, Mender checks the signature with the enrolled key and checks the file hashes. Missing or untrusted signatures are rejected. A verified compatible release can install, then undergo an application check before commit or rollback.</desc>
+  <defs>
+    <marker id="head" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="8" markerHeight="7" orient="auto"><path d="M0 0L10 4L0 8Z" fill="#79ddc5"/></marker>
+    <style>
+      text { font-family: 'Segoe UI', Arial, sans-serif; fill: #eef7f5; }
+      .title { font-size: 25px; font-weight: 700; }
+      .heading { font-size: 20px; font-weight: 700; }
+      .body { font-size: 18px; fill: #d1e3e3; }
+      .label { font-size: 17px; font-weight: 650; fill: #94eed5; }
+      .panel { fill: #152a32; stroke: #4a686e; }
+      .arrow { fill: none; stroke: #79ddc5; stroke-width: 2.5; marker-end: url(#head); }
+    </style>
+  </defs>
+  <rect width="560" height="668" rx="12" fill="#0b1922"/>
+  <text x="22" y="39" class="title">How PiDog verifies a release</text>
+  <rect x="18" y="60" width="524" height="147" rx="10" class="panel"/>
+  <text x="35" y="90" class="heading">Signing workstation</text>
+  <text x="35" y="123" class="body">Check the public key</text>
+  <text x="35" y="149" class="body">fingerprint before</text>
+  <text x="35" y="173" class="body">enrollment.</text>
+  <path d="M259 106v81" stroke="#4a686e"/>
+  <text x="278" y="123" class="body">Sign the manifest with</text>
+  <text x="278" y="149" class="body">the private key. Send</text>
+  <text x="278" y="173" class="body">the signed Artifact.</text>
+  <path class="arrow" d="M47 208v62" stroke-dasharray="5 4"/>
+  <text x="63" y="238" class="label">Enroll once</text>
+  <path class="arrow" d="M281 208v62"/>
+  <text x="298" y="238" class="label">Deliver each release</text>
+  <rect x="18" y="278" width="524" height="177" rx="10" class="panel"/>
+  <text x="35" y="310" class="heading">PiDog · QNX Mender client</text>
+  <text x="35" y="343" class="body">Use the enrolled key to verify the manifest signature.</text>
+  <text x="35" y="372" class="body">Check the Artifact files against the manifest hashes.</text>
+  <path d="M35 392h488" stroke="#4a686e"/>
+  <text x="35" y="427" class="body">The QNX client downloads through the SSH tunnel.</text>
+  <path class="arrow" d="M280 456v20H148v24"/>
+  <path class="arrow" d="M280 476H410v24"/>
+  <rect x="18" y="509" width="254" height="137" rx="10" fill="#31271f" stroke="#a87b50"/>
+  <text x="34" y="541" class="heading" style="fill:#ffcc91">Reject</text>
+  <text x="34" y="572" class="body">Missing or wrong signature.</text>
+  <text x="34" y="599" class="body">PiDog keeps the previous</text>
+  <text x="34" y="623" class="body">three-wag setting.</text>
+  <rect x="286" y="509" width="256" height="137" rx="10" fill="#16342e" stroke="#569480"/>
+  <text x="302" y="541" class="heading" style="fill:#94eed5">Pending update</text>
+  <text x="302" y="572" class="body">C++ now reads five wags.</text>
+  <text x="302" y="599" class="body">Check the count, then</text>
+  <text x="302" y="623" class="body">commit or roll back.</text>
+</svg>

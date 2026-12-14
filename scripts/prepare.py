@@ -1,12 +1,15 @@
 """Materialize a QNX bundle from the exact, separately licensed upstream source."""
 
 import argparse
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import tarfile
 import tempfile
+import time
+import warnings
 import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -22,7 +25,7 @@ def git(repository, *args):
 
 def fetch(repository):
     git(repository, "init", "--quiet")
-    git(repository, "fetch", "--quiet", "--depth=1", UPSTREAM_URL, UPSTREAM_REV)
+    git(repository, "fetch", "--quiet", "--no-auto-maintenance", "--depth=1", UPSTREAM_URL, UPSTREAM_REV)
 
 
 def replace(source, old, new, count=1):
@@ -176,14 +179,34 @@ def add_camera_plugin(stage, plugin):
     shutil.copytree(ROOT / "LICENSES", stage / "LICENSES")
 
 
+@contextmanager
+def build_workspace(parent):
+    """Allow Windows a moment to release handles on the temporary Git checkout."""
+    temporary = tempfile.TemporaryDirectory(dir=parent, prefix=".pidog-build-")
+    try:
+        yield Path(temporary.name)
+    finally:
+        for delay in (0, 0.1, 0.3, 0.6, 1.0):
+            if delay:
+                time.sleep(delay)
+            try:
+                temporary.cleanup()
+                break
+            except PermissionError as error:
+                if getattr(error, "winerror", None) != 32:
+                    raise
+        else:
+            warnings.warn(f"Windows still has a file open in {temporary.name}. "
+                          "Temporary build files were left there.", RuntimeWarning)
+
+
 def prepare(output, upstream=None, native=None, archive=None, ffmpeg=None, camera=None,
             controller=None, camera_plugin=None):
     output = output.resolve()
     if output.exists():
         raise FileExistsError(f"output already exists: {output}")
     output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=output.parent, prefix=".pidog-build-") as temporary:
-        work = Path(temporary)
+    with build_workspace(output.parent) as work:
         if upstream is None:
             upstream = work / "upstream"
             upstream.mkdir()
@@ -227,22 +250,27 @@ def prepare(output, upstream=None, native=None, archive=None, ffmpeg=None, camer
                                 str(mp3.with_suffix(".wav"))], check=True, timeout=30)
         stage.rename(output)
     if archive:
-        archive.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile(dir=archive.parent, delete=False) as file:
-            temporary_archive = Path(file.name)
-        try:
-            def executable_mode(entry):
-                # Windows cannot represent Unix execute bits in the staging directory.
-                if entry.name in {"pidog-qnx/pidog-native", "pidog-qnx/pidog-snapshot"}:
-                    entry.mode = 0o755
-                return entry
-
-            with tarfile.open(temporary_archive, "w") as bundle:
-                bundle.add(output, arcname="pidog-qnx", filter=executable_mode)
-            os.replace(temporary_archive, archive)
-        finally:
-            temporary_archive.unlink(missing_ok=True)
+        write_archive(output, archive)
     return output
+
+
+def write_archive(output, archive):
+    """Publish a completed bundle atomically, with executable bits for QNX."""
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=archive.parent, delete=False) as file:
+        temporary_archive = Path(file.name)
+    try:
+        def executable_mode(entry):
+            # Windows cannot represent Unix execute bits in the staging directory.
+            if entry.name in {"pidog-qnx/pidog-native", "pidog-qnx/pidog-snapshot"}:
+                entry.mode = 0o755
+            return entry
+
+        with tarfile.open(temporary_archive, "w") as bundle:
+            bundle.add(output, arcname="pidog-qnx", filter=executable_mode)
+        os.replace(temporary_archive, archive)
+    finally:
+        temporary_archive.unlink(missing_ok=True)
 
 
 def main():

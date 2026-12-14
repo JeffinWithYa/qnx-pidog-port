@@ -1,0 +1,100 @@
+{
+  "flash": {
+    "title": "Flash QNX and connect to Wi-Fi",
+    "note": "Choose the Pi 5 image, write the microSD card and set up Wi-Fi before the first boot.",
+    "duration": "1:47",
+    "file": "PiDog - Flash QNX and Set Up Wi-Fi.mp4",
+    "youtube": "ulDypMRribg"
+  },
+  "ssh": {
+    "title": "Connect over SSH",
+    "note": "Sign in, save the pidog-qnx shortcut and set up SSH keys for later exercises.",
+    "duration": "3:56",
+    "file": "PiDog - Set Up SSH on the Raspberry Pi.mp4",
+    "youtube": "mIVJ2l8l9q4"
+  },
+  "boot": {
+    "title": "How QNX boots on the Raspberry Pi 5",
+    "note": "Follow the handoff from the Pi firmware to the QNX kernel and see where the boot image lives.",
+    "duration": "2:10",
+    "file": "QNX-Boot-Film/QNX-Pi5.mp4",
+    "youtube": "xdxbS7T7VM0"
+  },
+  "hello": {
+    "title": "Run your first C++ program on PiDog",
+    "note": "Build for Arm on your workstation, copy the executable and check its output on the Pi.",
+    "duration": "1:36",
+    "file": "PiDog - Build and Deploy Your First C++ Executable.mp4",
+    "youtube": "RHL1bzqbnis"
+  },
+  "deploy": {
+    "title": "Compare the simulator with the real Robot HAT",
+    "note": "Build the controller and compare simulated battery readings with measurements from PiDog.",
+    "duration": "5:47",
+    "file": "PiDog - Deploy and Verify with the Simulator.mp4",
+    "youtube": "Aktc1aF7Gnk"
+  },
+  "touch": {
+    "title": "Read the touch pads on PiDog’s head",
+    "note": "Compare the terminal output for a tap, a release and a slide across the two pads.",
+    "duration": "2:08",
+    "file": "PiDog - Test the Touch Sensor.mp4",
+    "youtube": "ZXd8xaW8kC0"
+  },
+  "sonar": {
+    "title": "Measure distance with the ultrasonic sensor",
+    "note": "Watch the echo reading change as an object moves in front of PiDog.",
+    "duration": "1:33",
+    "file": "PiDog - Test the Ultrasonic Sensors.mp4",
+    "youtube": "YvwmYwB84d8"
+  },
+  "battery": {
+    "title": "Read the Robot HAT battery voltage",
+    "note": "Decode the two ADC bytes, then compare two voltage readings from the real battery.",
+    "duration": "1:38",
+    "file": "PiDog - Battery ADC.mp4",
+    "youtube": "5ffyA2hlQZw"
+  },
+  "gyro": {
+    "title": "Watch the IMU respond to a tilt",
+    "note": "Follow the SH3001 readings as PiDog tilts and see which axes change.",
+    "duration": "1:10",
+    "file": "PiDog - Accelerometer and Gyro.mp4",
+    "youtube": "XpelTJ0FLl4"
+  },
+  "led": {
+    "title": "Light PiDog’s eleven chest LEDs",
+    "note": "Trace a cyan preview through the RGB values, then watch the light bar turn magenta.",
+    "duration": "1:38",
+    "file": "PiDog - LED Light Bar.mp4",
+    "youtube": "JfpCrtK3N7s"
+  },
+  "direction": {
+    "title": "Find the direction of a bell",
+    "note": "Compare the raw angle with PiDog’s bearing and see why 251° puts the bell on the left.",
+    "duration": "1:58",
+    "file": "PiDog - Sound Direction.mp4",
+    "youtube": "wyk-dXWSkp0"
+  },
+  "pwm": {
+    "title": "Turn a PWM signal into a tail wag",
+    "note": "Follow the angle through pulse width and timer ticks, then watch PiDog wag its tail three times.",
+    "duration": "0:54",
+    "file": "PiDog - Servo PWM.mp4",
+    "youtube": "vpL_snY2K4M"
+  },
+  "imu": {
+    "title": "Inside a QNX IMU driver",
+    "note": "Trace a sample from the sensor to the client. At 2:12 the film shows an earlier Python probe. Use the C++ command in step 6.",
+    "duration": "3:00",
+    "file": "QNX-IMU-Film/PiDog-IMU.mp4",
+    "youtube": "NYQizpdk-VI"
+  },
+  "orchard": {
+    "title": "PiCar and PiDog on patrol",
+    "note": "Watch the real ROS 2 handoff from two angles, then listen for PiDog’s howl.",
+    "duration": "0:42",
+    "file": "Orchard Patrol.mp4",
+    "youtube": "g1R4NR2p5EA"
+  }
+}

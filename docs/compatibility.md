@@ -4,6 +4,35 @@ The target used for bring-up is a Raspberry Pi 5 running QNX 8.0.0 and Python
 3.14 from the Raspberry Pi Quick Start Target Image. The host toolchain is QNX
 SDP 8.0 with the GCC 12.2 AArch64 target.
 
+## Native codelab controller
+
+`pidog-native` links the C transport directly into the C++17 program. Host
+tests cover the gait, offsets, PWM packets, IMU checks, LEDs and obstacle stop.
+The 49-frame forward cycle matches the pinned kit’s 392 pulse widths with
+zero offsets. The new C++ motion and IMU setup paths have been
+cross-compiled for QNX and still need verification on a physical PiDog.
+
+On PiDog, the steady magenta check at RGB (96, 0, 96) visibly lit all eleven
+chest LEDs. The eight-second C++ commands ran on QNX. I²C reads at `0x74`
+confirmed steady red and blue values for magenta, changing green and blue
+values for cyan and zero brightness after each run. See the
+[chest LED exercise](codelab.md#8-light-the-eleven-chest-leds-over-i²c).
+
+## Mender OTA exercise
+
+The [OTA chapter](codelab-mender.md) changes only the native `wag` count.
+Host tests check all five permitted counts, invalid input, PWM timing and
+centering. Artifacts built with `mender-artifact` 4.4.2 were signed and checked
+locally with a temporary key. The C++ simulator read both payloads. Installation,
+signature rejection and rollback on a physical PiDog remain unverified.
+
+## Original port and bench results
+
+The motion and LED observations below refer to the Python compatibility
+bundle. The native controller has its own [C++ motion implementation](../native/dog_motion.cpp).
+Use `./pidog-native --hardware sonar --i2c` for the optional I²C module
+with the native controller.
+
 | Feature | QNX implementation | Verification |
 | --- | --- | --- |
 | Legs, head and tail | Robot HAT 50 Hz PWM over `DCMD_I2C_SEND`, upstream presets, per-group motion queues | Host integration validates all 21 presets. A live rear-pad touch on QNX triggered 160 leg, six head and three tail frames in 6.50 seconds. |

@@ -19,17 +19,31 @@ def main():
         from pidog.actions_dictionary import ActionDict
         from qnx_pidog.compat import action_names
         from qnx_pidog.codelab_motion import motion_dog, serve
-        from qnx_pidog.hat import configure
+        from qnx_pidog.hat import configure, pulse_ticks
         from qnx_pidog.sim import SimTransport
         from qnx_pidog.transport import ROOT
 
         assert ROOT == bundle, "the integration test must import the staged port"
         assert (bundle / "LICENSE.sunfounder").is_file()
+        # Compare the standalone controller with the pinned kit when both are built.
+        controller = Path(__file__).resolve().parents[1] / "build/pidog-native-host"
+        if controller.is_file() and sys.platform == "linux":
+            output = subprocess.check_output([controller, "gait"], text=True, timeout=5)
+            frames, group = ActionDict().forward
+            rows = output.splitlines()[1:]
+            assert group == "legs" and len(rows) == len(frames) == 49
+            for index, (row, expected) in enumerate(zip(rows, frames)):
+                number, *angles = row.split(",")
+                assert int(number) == index and len(angles) == len(expected) == 8
+                for angle, target in zip(angles, expected):
+                    assert abs(float(angle) - target) < 1e-6, (index, angle, target)
+                    assert pulse_ticks(float(angle)) == pulse_ticks(target)
         missions = bundle / "lab/missions"
         for name in ("agent.py", "dog_agent.py", "fault_demo.py", "survey.cpp", "zero.conf",
                      "ros2/fastdds-qnx.xml", "ros2/UPSTREAM", "ros2/LICENSE", "ros2/qnx_robot_mission/CMakeLists.txt",
-                     "ros2/qnx_robot_mission/msg/MissionStatus.msg",
-                     "ros2/qnx_robot_mission/src/mission_peer.cpp"):
+                     "ros2/check_patrol.py", "ros2/qnx_robot_mission/msg/MissionStatus.msg",
+                     "ros2/qnx_robot_mission/src/mission_peer.cpp",
+                     "ros2/qnx_robot_mission/src/patrol_sim.cpp"):
             assert (missions / name).is_file(), name
         assert not any(part in {"__pycache__", "build", "log", "install"}
                        for path in missions.rglob("*") for part in path.relative_to(missions).parts)
@@ -82,8 +96,7 @@ def main():
             dog.close()
             dog.close()
         assert not any(group.thread.is_alive() for group in dog._motion.values())
-        # The C++ controller emits one byte per completed stage over a local socket.
-        # Exercise the real calibrated Python worker, with its hardware bus simulated.
+        # Older controller bundles use a one-byte socket protocol. Keep that adapter working.
         configure(SimTransport())
         controller, worker = socket.socketpair()
         with controller, worker:

@@ -17,19 +17,26 @@ from lab.missions import agent
 class PlannerTest(unittest.TestCase):
     def test_local_grammar_and_answer(self):
         def respond(request, timeout):
-            self.assertEqual(request.full_url, "http://127.0.0.1:8081/completion")
+            self.assertEqual(request.full_url, "http://127.0.0.1:8085/completion")
             self.assertEqual(json.loads(request.data)["grammar"], 'root ::= "2" | "3"')
             self.assertGreater(timeout, 0)
             return io.BytesIO(b'{"content":" 2"}')
 
         with patch.object(agent, "urlopen", side_effect=respond):
-            self.assertEqual(agent.choose_intent(8081, "Look left and right."), "LOOK")
+            self.assertEqual(agent.choose_intent(8085, "Look left and right."), "LOOK")
+
+    def test_survey_defaults_to_the_tool_server(self):
+        with patch.object(sys, "argv", ["agent.py"]), patch.object(agent.signal, "signal"), \
+                patch.object(agent, "choose_intent", return_value="HOLD") as choose, \
+                patch("sys.stdout", new=io.StringIO()):
+            self.assertEqual(agent.main(), 2)
+        choose.assert_called_once_with(8085, "Look left and right in place.")
 
     def test_malformed_outputs_hold(self):
         for body in (b'{"content":"turn 45"}', b'{"content":2}', b'[]', b'{}', b'x' * 65537):
             with self.subTest(body=body[:40]), patch.object(agent, "urlopen", return_value=io.BytesIO(body)):
                 with self.assertRaises(ValueError):
-                    agent.choose_intent(8081, "Look around.")
+                    agent.choose_intent(8085, "Look around.")
 
     def test_calibration_must_cover_whole_sweep(self):
         with tempfile.TemporaryDirectory() as temporary:

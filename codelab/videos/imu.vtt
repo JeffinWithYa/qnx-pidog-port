@@ -1,0 +1,229 @@
+WEBVTT
+
+1
+00:00:00.400 --> 00:00:02.910
+How does PiDog know it’s tilting?
+
+2
+00:00:03.000 --> 00:00:06.910
+Let’s write a QNX driver for
+its inertial measurement unit.
+
+3
+00:00:07.000 --> 00:00:11.110
+Our client opens the IMU’s device
+path and requests a sample.
+
+4
+00:00:11.200 --> 00:00:16.310
+The devctl call waits for a reply.
+Our resource manager runs in user space.
+
+5
+00:00:16.400 --> 00:00:20.910
+Our service decodes the data.
+The I²C manager runs the bus.
+
+6
+00:00:21.000 --> 00:00:23.655
+Run the starter test on your computer.
+
+7
+00:00:23.655 --> 00:00:26.310
+Our decoder returns zero for this pair.
+
+8
+00:00:26.400 --> 00:00:31.210
+Low byte first means little-endian.
+Shift the second byte left eight bits,
+
+9
+00:00:31.300 --> 00:00:33.910
+then combine both bytes with bitwise OR.
+
+10
+00:00:34.000 --> 00:00:37.910
+Bit fifteen is set. Subtract 65,536.
+
+11
+00:00:38.000 --> 00:00:39.510
+Now the test passes.
+
+12
+00:00:39.600 --> 00:00:43.010
+The SH3001 answers at address 0x36.
+
+13
+00:00:43.100 --> 00:00:47.110
+Check the chip ID first. We expect 0x61.
+
+14
+00:00:47.200 --> 00:00:50.310
+Then read twelve bytes
+starting at register zero.
+
+15
+00:00:50.400 --> 00:00:53.910
+Each request keeps register
+selection and readback together.
+
+16
+00:00:54.000 --> 00:00:55.637
+Decode three acceleration axes,
+
+17
+00:00:55.637 --> 00:00:58.910
+then three rotation rates.
+These are raw counts.
+
+18
+00:00:59.000 --> 00:01:02.455
+With a two-byte chip ID,
+that makes fourteen bytes.
+
+19
+00:01:02.455 --> 00:01:05.910
+Put the structure and
+command in a shared header.
+
+20
+00:01:06.000 --> 00:01:10.910
+Create a dispatcher and install the
+standard connection and I/O handlers.
+
+21
+00:01:11.000 --> 00:01:14.510
+Override the device-control
+handler with our sample function.
+
+22
+00:01:14.600 --> 00:01:18.210
+Set read-only permissions
+and attach the device path.
+
+23
+00:01:18.300 --> 00:01:22.440
+Allocate a context. Our single
+thread waits for a message,
+
+24
+00:01:22.440 --> 00:01:24.510
+dispatches it, then waits again.
+
+25
+00:01:24.600 --> 00:01:27.798
+Let QNX handle standard
+commands. For get_sample,
+
+26
+00:01:27.798 --> 00:01:31.910
+check the open control block
+to confirm read access.
+
+27
+00:01:32.000 --> 00:01:36.910
+Check the declared size and reply
+capacity before any register read.
+
+28
+00:01:37.000 --> 00:01:41.110
+On success, the library returns
+the header and sample together.
+
+29
+00:01:41.200 --> 00:01:43.132
+In the QNX development shell,
+
+30
+00:01:43.132 --> 00:01:46.610
+build the service and client.
+Copy both to PiDog.
+
+31
+00:01:46.700 --> 00:01:50.435
+In one terminal, start the
+service with the fixture.
+
+32
+00:01:50.435 --> 00:01:52.510
+In another, run the client.
+
+33
+00:01:52.600 --> 00:01:56.910
+The fixture simulates register
+reads. QNX handles the messages.
+
+34
+00:01:57.000 --> 00:02:00.710
+Now give the client thirteen
+bytes instead of fourteen.
+
+35
+00:02:00.800 --> 00:02:04.210
+The service rejects that request
+before touching a register.
+
+36
+00:02:04.300 --> 00:02:07.910
+Run the normal client
+again. It still works.
+
+37
+00:02:08.000 --> 00:02:11.910
+Stop the fixture. Keep PiDog
+supported and its servos idle.
+
+38
+00:02:12.000 --> 00:02:17.310
+After a cold boot, run the kit’s
+one-sample probe to initialize the sensor.
+
+39
+00:02:17.400 --> 00:02:21.610
+Restart in hardware mode.
+Run the same client.
+
+40
+00:02:21.700 --> 00:02:25.310
+Gently tilt the body
+and take another sample.
+
+41
+00:02:25.400 --> 00:02:29.910
+Acceleration changes with orientation.
+The gyro responds during the turn.
+
+42
+00:02:30.000 --> 00:02:34.210
+If a request fails, count how
+many reads the service attempted.
+
+43
+00:02:34.300 --> 00:02:38.110
+Zero reads? A short buffer
+failed the size check.
+
+44
+00:02:38.200 --> 00:02:43.110
+One read? The wrong chip ID
+stopped us before the axis data.
+
+45
+00:02:43.200 --> 00:02:47.610
+Two attempts? Here the ID matched,
+but the data transfer failed.
+
+46
+00:02:47.700 --> 00:02:51.310
+The client gets the error
+and no partial sample.
+
+47
+00:02:51.400 --> 00:02:55.110
+One device path, one command,
+six signed readings.
+
+48
+00:02:55.200 --> 00:02:59.050
+PiDog apps can now read motion
+without knowing a single register.

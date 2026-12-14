@@ -91,7 +91,7 @@ def main():
     parser.add_argument("--task", default="Look left and right in place.")
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--replay", choices=("LOOK", "HOLD"))
-    source.add_argument("--model-port", type=int, default=8081)
+    source.add_argument("--model-port", type=int, default=8085)
     parser.add_argument("--hardware", action="store_true")
     parser.add_argument("--arm", action="store_true")
     parser.add_argument("--config", type=Path)

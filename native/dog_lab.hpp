@@ -16,11 +16,7 @@ struct Pads {
     bool front;
 };
 
-enum class Action : char {
-    push_up = 'P', forward = 'F', look = 'L', settle = 'S', stand_ready = 'W', gait_frame = 'G'
-};
-
-enum class RangeTrace { clear, second_blocked, demo_obstacle, blocked, no_echo };
+enum class RangeTrace { clear, second_blocked, demo_obstacle, blocked, no_echo, tilt, imu_failure };
 enum class MotionResult { completed, tilted, imu_unavailable };
 constexpr std::chrono::milliseconds frame_timeout{500};
 
@@ -33,7 +29,9 @@ public:
     virtual std::uint8_t imu_id() = 0;
     virtual ImuPacket imu_sample() = 0;
     virtual std::optional<EarPacket> ears() = 0;
-    virtual MotionResult act(Action command) = 0;
+    virtual unsigned hat_address() = 0;
+    virtual void write(unsigned address, const std::uint8_t* data, unsigned size) = 0;
+    virtual void read_register(unsigned address, std::uint8_t reg, std::uint8_t* data, unsigned size) = 0;
     virtual void pause(std::chrono::milliseconds duration) = 0;
 };
 

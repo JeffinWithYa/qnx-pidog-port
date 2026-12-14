@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1040" width="960" height="1040" role="img" aria-labelledby="title description">
+  <title id="title">Raspberry Pi 5 Quick Start boot sequence</title>
+  <desc id="description">Boot path on the Pi 5 Quick Start image. The Pi firmware reads the FAT boot partition. QNX startup records memory and timers in the system page and hands it to procnto. procnto contains the microkernel and process manager. The boot script starts drivers. Your program runs later from the writable data filesystem. The early image filesystem is visible at /proc/boot.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto" markerUnits="strokeWidth">
+      <path d="M0 0 8 4 0 8Z" fill="#68e1d2"/>
+    </marker>
+    <style>
+      text { font-family: "Segoe UI", system-ui, sans-serif; fill: #f4f7fc; }
+      .title { font-size: 36px; font-weight: 750; }
+      .sub { font-size: 20px; fill: #c6d4e4; }
+      .step { font-size: 26px; font-weight: 750; }
+      .body { font-size: 20px; fill: #c6d4e4; }
+      .note { font-size: 20px; fill: #c6d4e4; }
+      .num { font-size: 22px; font-weight: 750; fill: #10242c; }
+    </style>
+  </defs>
+  <rect width="960" height="1040" fill="#0a1422"/>
+  <text class="title" x="56" y="72">Boot sequence on the Pi 5</text>
+  <text class="sub" x="56" y="108">Quick Start image. The board firmware takes the place of a PC BIOS or IPL.</text>
+
+  <g>
+    <rect x="56" y="148" width="848" height="112" rx="16" fill="#101e30" stroke="#334a60"/>
+    <circle cx="112" cy="204" r="24" fill="#68e1d2"/>
+    <text class="num" x="112" y="212" text-anchor="middle">1</text>
+    <text class="step" x="156" y="190">Pi firmware</text>
+    <text class="body" x="156" y="226">Reads the FAT boot partition on the microSD card.</text>
+  </g>
+  <path d="M480 260v28" stroke="#68e1d2" stroke-width="3" marker-end="url(#arrow)"/>
+  <g>
+    <rect x="56" y="300" width="848" height="112" rx="16" fill="#101e30" stroke="#58b9b1"/>
+    <circle cx="112" cy="356" r="24" fill="#68e1d2"/>
+    <text class="num" x="112" y="364" text-anchor="middle">2</text>
+    <text class="step" x="156" y="342">startup</text>
+    <text class="body" x="156" y="378">Board-specific code records memory and timers in the system page.</text>
+  </g>
+  <path d="M480 412v28" stroke="#68e1d2" stroke-width="3" marker-end="url(#arrow)"/>
+  <g>
+    <rect x="56" y="452" width="848" height="124" rx="16" fill="#101e30" stroke="#58b9b1"/>
+    <circle cx="112" cy="514" r="24" fill="#68e1d2"/>
+    <text class="num" x="112" y="522" text-anchor="middle">3</text>
+    <text class="step" x="156" y="492">procnto</text>
+    <text class="body" x="156" y="528">Microkernel schedules threads. Process manager starts programs.</text>
+    <text class="body" x="156" y="556">Receives the system page from startup.</text>
+  </g>
+  <path d="M480 576v28" stroke="#68e1d2" stroke-width="3" marker-end="url(#arrow)"/>
+  <g>
+    <rect x="56" y="616" width="848" height="112" rx="16" fill="#101e30" stroke="#334a60"/>
+    <circle cx="112" cy="672" r="24" fill="#68e1d2"/>
+    <text class="num" x="112" y="680" text-anchor="middle">4</text>
+    <text class="step" x="156" y="658">Boot script</text>
+    <text class="body" x="156" y="694">Launches device drivers and the other services in the image.</text>
+  </g>
+  <path d="M480 728v28" stroke="#68e1d2" stroke-width="3" marker-end="url(#arrow)"/>
+  <g>
+    <rect x="56" y="768" width="848" height="112" rx="16" fill="#163242" stroke="#58b9b1"/>
+    <circle cx="112" cy="824" r="24" fill="#68e1d2"/>
+    <text class="num" x="112" y="832" text-anchor="middle">5</text>
+    <text class="step" x="156" y="810">Your program</text>
+    <text class="body" x="156" y="846">Runs later from the writable data filesystem, after you copy it there.</text>
+  </g>
+  <text class="note" x="56" y="940">imagefs is the early read-only filesystem. pidin syspage=asinfo shows its memory range,</text>
+  <text class="note" x="56" y="970">and ls /proc/boot lists the files packaged in it.</text>
+</svg>

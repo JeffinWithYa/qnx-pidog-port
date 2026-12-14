@@ -1,4 +1,4 @@
-"""Calibrated motion worker for the native C++ codelab supervisor."""
+"""Compatibility worker for older bundles. Current pidog-native drives PWM in C++."""
 
 import platform
 import signal

@@ -4,4 +4,6 @@ Revision: 8f1aa4970e4c3d8296b2f59dd890853456da32ac
 Source directory: ros2/
 License: MIT (see LICENSE)
 
-Keep the MissionStatus message and QoS in sync on both boards when updating.
+The C++ patrol_sim target, its std_srvs dependency and check_patrol.py were
+added after this snapshot and are shared with the PiCar course. Keep the
+simulation service, MissionStatus message and QoS in sync on both boards.

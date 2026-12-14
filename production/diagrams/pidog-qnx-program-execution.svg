@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1080" width="960" height="1080" role="img" aria-labelledby="title description">
+  <title id="title">How pidog-native executes on QNX</title>
+  <desc id="description">The workstation compiler writes an ELF for the Pi. scp copies it to the writable home directory. The shell asks procnto to create a process. The process manager loads the ELF and starts a thread. That thread calls open and devctl. The microkernel delivers those messages to the I2C and GPIO resource managers, which reply after the device operation.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto" markerUnits="strokeWidth">
+      <path d="M0 0 8 4 0 8Z" fill="#68e1d2"/>
+    </marker>
+    <style>
+      text { font-family: "Segoe UI", system-ui, sans-serif; fill: #f4f7fc; }
+      .title { font-size: 34px; font-weight: 750; }
+      .sub { font-size: 20px; fill: #c6d4e4; }
+      .step { font-size: 26px; font-weight: 750; }
+      .body { font-size: 20px; fill: #c6d4e4; }
+      .code { font-family: Consolas, monospace; font-size: 18px; fill: #68e1d2; }
+      .edge { font-size: 16px; font-weight: 700; fill: #68e1d2; }
+      .num { font-size: 22px; font-weight: 750; fill: #10242c; }
+    </style>
+  </defs>
+  <rect width="960" height="1080" fill="#0a1422"/>
+  <text class="title" x="56" y="68">How the program executes</text>
+  <text class="sub" x="56" y="104">From the workstation binary to a reply from a QNX resource manager</text>
+
+  <g>
+    <rect x="56" y="140" width="848" height="112" rx="16" fill="#101e30" stroke="#334a60"/>
+    <circle cx="112" cy="196" r="24" fill="#68e1d2"/>
+    <text class="num" x="112" y="204" text-anchor="middle">1</text>
+    <text class="step" x="156" y="182">Workstation</text>
+    <text class="code" x="156" y="218">q++ -Vgcc_ntoaarch64le writes an ELF for the Pi</text>
+  </g>
+  <path d="M480 252v24" stroke="#68e1d2" stroke-width="3" marker-end="url(#arrow)"/>
+  <text class="edge" x="500" y="274">scp</text>
+  <g>
+    <rect x="56" y="292" width="848" height="112" rx="16" fill="#101e30" stroke="#334a60"/>
+    <circle cx="112" cy="348" r="24" fill="#68e1d2"/>
+    <text class="num" x="112" y="356" text-anchor="middle">2</text>
+    <text class="step" x="156" y="334">Pi storage</text>
+    <text class="body" x="156" y="370">The file lands in the home directory on the writable /data filesystem.</text>
+  </g>
+  <path d="M480 404v24" stroke="#68e1d2" stroke-width="3" marker-end="url(#arrow)"/>
+  <text class="edge" x="500" y="426">shell starts it</text>
+  <g>
+    <rect x="56" y="444" width="848" height="136" rx="16" fill="#101e30" stroke="#58b9b1"/>
+    <circle cx="112" cy="512" r="24" fill="#68e1d2"/>
+    <text class="num" x="112" y="520" text-anchor="middle">3</text>
+    <text class="step" x="156" y="490">procnto, process manager</text>
+    <text class="body" x="156" y="526">Loads the ELF, builds the process address space, and starts a thread.</text>
+    <text class="body" x="156" y="554">The microkernel inside procnto carries later messages from that thread.</text>
+  </g>
+  <path d="M480 580v24" stroke="#68e1d2" stroke-width="3" marker-end="url(#arrow)"/>
+  <text class="edge" x="500" y="602">thread runs</text>
+  <g>
+    <rect x="56" y="620" width="848" height="124" rx="16" fill="#163242" stroke="#58b9b1"/>
+    <circle cx="112" cy="682" r="24" fill="#68e1d2"/>
+    <text class="num" x="112" y="690" text-anchor="middle">4</text>
+    <text class="step" x="156" y="664">pidog-native</text>
+    <text class="code" x="156" y="700">open("/dev/i2c1") and devctl() leave the process as messages</text>
+    <text class="body" x="156" y="730">The dog thread waits until the reply arrives.</text>
+  </g>
+  <path d="M480 744v24" stroke="#68e1d2" stroke-width="3" marker-end="url(#arrow)"/>
+  <text class="edge" x="500" y="766">microkernel delivers</text>
+  <g>
+    <rect x="56" y="784" width="848" height="136" rx="16" fill="#101e30" stroke="#58b9b1"/>
+    <circle cx="112" cy="852" r="24" fill="#68e1d2"/>
+    <text class="num" x="112" y="860" text-anchor="middle">5</text>
+    <text class="step" x="156" y="830">Resource managers</text>
+    <text class="body" x="156" y="866">/dev/i2c1 and /dev/gpio/msg are names owned by separate programs.</text>
+    <text class="body" x="156" y="894">Each performs its device operation and replies to the dog.</text>
+  </g>
+  <text class="sub" x="56" y="980">A resource manager is a user process with a pathname, not a driver inside the microkernel.</text>
+  <text class="sub" x="56" y="1012">open() resolves the longest matching name. devctl() is the next message on that connection.</text>
+</svg>

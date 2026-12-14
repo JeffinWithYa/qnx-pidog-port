@@ -1,147 +1,46 @@
-## 16. Run Qwen2.5 0.5B Instruct with llama.cpp on QNX
+## 15. Run a local LLM on PiDog
 
 > ### Learning outcomes
 >
-> - Serve Qwen2.5 0.5B Instruct from PiDog’s own CPU with llama.cpp on QNX.
-> - Use a grammar to limit the model’s answer to a skill PiDog supports.
-> - Replay a decision without the model and follow one head pose across a process boundary.
+> - Run a large language model (LLM) on PiDog’s Raspberry Pi 5.
+> - Check which tools the model called and what PiDog did.
 
-Ask PiDog to look left and right from its current position. You will run the same C++ skill three ways. First inspect its poses on a workstation. Then connect it to the simulated Robot HAT. Finally let a model running on the Pi choose between the survey and holding still. The survey moves the head in yaw, with fixed roll and pitch. Capturing an image is a separate operation in chapter 14.
+**“Sit down and wag your tail three times.”** Start with a simulated Robot HAT on the Pi. Once you’ve checked the tool results, you can [repeat the same request on real hardware in step 6](#15-run-a-local-llm-on-pidog-step-6).
 
-### Replay a decision before loading a model
+**Why Qwen3.5 0.8B?** It supports tool calling and fits comfortably on our 8 GB Pi 5. The quantized `Q4_K_M` model stores its weights in a 533 MB file. With the model loaded, our Pi still had about 5.7 GiB of RAM free.[^1][^2]
 
-On the workstation, use a host C++17 compiler and Python 3.11 or newer. Run these commands from the repository root.
+The **QNX port of llama.cpp** runs the model on the Pi’s CPU. Its HTTP server, `llama-server`, lets the PiDog agent ask Qwen for the next action. The task and the results stay on the board.[^3]
 
-**Sources** [`lab/missions/survey.cpp`](../lab/missions/survey.cpp) · [`lab/missions/agent.py`](../lab/missions/agent.py)
+### Step 1. Copy the PiDog agent to the board
 
-```wsl tab=windows
-mkdir -p build
-c++ -std=c++17 -O2 -Wall -Wextra -Werror lab/missions/survey.cpp -o build/pidog-survey-host
-./build/pidog-survey-host LOOK
-python3 lab/missions/agent.py --skill build/pidog-survey-host --replay LOOK
-python3 lab/missions/agent.py --skill build/pidog-survey-host --replay HOLD
-echo $?
-```
+Chapter 3 installed the C++ controller. This step adds the Python agent, PiDog’s action library and the calibration utility. If you already deployed the mission bundle, go to step 2.
 
-```sh tab=linux
-mkdir -p build
-c++ -std=c++17 -O2 -Wall -Wextra -Werror lab/missions/survey.cpp -o build/pidog-survey-host
-./build/pidog-survey-host LOOK
-python3 lab/missions/agent.py --skill build/pidog-survey-host --replay LOOK
-python3 lab/missions/agent.py --skill build/pidog-survey-host --replay HOLD
-echo $?
-```
-
-The first run prints the three planned yaw angles. The second passes each angle through the same calibrated head adapter used on the board and writes to a simulated bus. The third prints `intent=HOLD source=replay` and exits with status 2 before opening a head adapter.
-
-```text
-intent=LOOK source=replay
-survey yaw=-15
-survey yaw=15
-survey yaw=0
-```
-
-### Follow a pose across the process boundary
-
-The C++ skill owns the ordered pose list. In `--frames` mode it writes one yaw value to a pipe, flushes the stream, and waits up to 1.5 seconds for a one-byte receipt. Trace the call to `poll()` in `acknowledged()`. QNX can put the waiting thread to sleep while the adapter works. An interrupted wait recomputes its remaining budget against `steady_clock`, so repeated signals cannot extend the deadline indefinitely.
-
-```cpp lab/missions/survey.cpp
-std::cout << yaw << std::endl;
-if (!std::cout || !acknowledged(STDIN_FILENO, Clock::now() + 1500ms)) {
-    std::cerr << "hold: head frame unacknowledged\n";
-    return 2;
-}
-```
-
-The adapter starts `Robot([4, 6, 5], "head", [0, 0, 45], ...)`, which fixes the three channels and the pitch offset locally. After validating the yaw, it applies the calibrated command and returns the receipt. This receipt says the write and the software settling interval completed. Mechanical position would need independent feedback.
-
-```python lab/missions/agent.py
-head.servo_move([yaw, 0, 45], speed=70)
-skill.stdin.write("+")
-skill.stdin.flush()
-```
-
-**Exercise** In the same shell you used for the replay, send the worker an invalid receipt.
-
-```sh
-printf '!' | ./build/pidog-survey-host --frames LOOK
-```
-
-The first line is `-15`, then the skill reports an unacknowledged frame and exits with status 2. Replace `!` with `+++` to acknowledge all three waiting points in this pipe exercise. The automated deadline test leaves the pipe open without replying.[^1]
-
-### Build for QNX and start the on-board model
-
-From the workstation clone, use the SDP environment from chapter 4. The extracted PiDog bundle supplies `lab/missions/agent.py`, the ROS sources and the head adapter.
+On the **workstation**, open the QNX SDP shell in the repository root. Use Python 3.11 or newer. The [packaging script](../scripts/prepare.py) fetches the [pinned PiDog library](https://github.com/sunfounder/pidog/tree/cee4bff0874641143c1dad101a40ba88897a4c20). Choose a fresh `--output` folder if you rebuild. Paste the whole block together. The `&&` checks stop the transfer if a command fails.
 
 ```bat tab=windows
-if not exist build mkdir build
-q++ -Vgcc_ntoaarch64le -D_QNX_SOURCE -std=c++17 -O2 lab/missions/survey.cpp -o build/pidog-survey
-scp build/pidog-survey pidog-qnx:pidog-lab/pidog-qnx/
+make all && ^
+python scripts\prepare.py --native build/libpidog-qnx.so --controller build/pidog-native --output build/mission-kit --archive build/pidog-qnx.tar && ^
+scp -O build/pidog-qnx.tar pidog-qnx:pidog-lab/
 ```
 
 ```sh tab=linux
-mkdir -p build
-q++ -Vgcc_ntoaarch64le -D_QNX_SOURCE -std=c++17 -O2 lab/missions/survey.cpp -o build/pidog-survey
-scp build/pidog-survey pidog-qnx:pidog-lab/pidog-qnx/
+make all &&
+python3 scripts/prepare.py --native build/libpidog-qnx.so --controller build/pidog-native --output build/mission-kit --archive build/pidog-qnx.tar &&
+scp -O build/pidog-qnx.tar pidog-qnx:pidog-lab/
 ```
 
-Download `qwen2.5-0.5b-instruct-q4_k_m.gguf` from the model publisher to the workstation and copy the file with the following command. The model has its own license.[^2] QNX publishes an AArch64 build of llama.cpp with GGUF loading, grammar-constrained generation and an HTTP server. This lab uses CPU inference on the Pi 5.[^3][^4]
+After `scp` finishes successfully, open the **first SSH session** with `ssh pidog-qnx` and unpack the bundle.
 
 ```sh
-scp qwen2.5-0.5b-instruct-q4_k_m.gguf pidog-qnx:pidog-lab/
+cd ~/pidog-lab
+tar -xf pidog-qnx.tar
 ```
 
-On the **PiDog**, use the package versions recorded for the Quick Start lab image. Keep the model server running in this terminal.
+If you came here for servo calibration, [return to Servo PWM, step 5](#10-follow-a-servo-command-from-angle-to-pulse-step-5). You can leave the remaining steps for later.
 
-```sh
-cd ~/pidog-lab/pidog-qnx
-chmod u+x pidog-survey
-python3 lab/missions/agent.py --replay LOOK
-sudo apk --no-cache add llama.cpp=0.0.9006-r1 llama-server=0.0.9006-r1
-export LD_LIBRARY_PATH="/usr/lib/llama.cpp${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-llama-server -m ../qwen2.5-0.5b-instruct-q4_k_m.gguf -ngl 0 --device BLAS -c 1024 -t 2 --host 127.0.0.1 --port 8081
-```
+### Step 2. Install llama.cpp and download Qwen on PiDog
 
-### Limit the answer with a grammar
-
-In a second SSH session, let the model choose the skill. The HTTP adapter requests one digit using the grammar `root ::= "2" | "3"`. It checks the response again and maps the digit to `LOOK` or `HOLD`. The C++ worker supplies the yaw limits and timing. A slow model can delay the decision while the motion process remains idle. A grammar limits the answer's shape. Whether the model understood the task is something you can measure.[^5]
-
-```sh
-cd ~/pidog-lab/pidog-qnx
-python3 lab/missions/agent.py --model-port 8081 --task 'Look left and right in place.'
-python3 lab/missions/agent.py --model-port 8081 --task 'Walk to the door.'
-```
-
-**Checkpoint** The survey request should yield `intent=LOOK source=llama-server` followed by three simulated frames. For the walking request, record the actual choice and compare it with the expected `HOLD`. Stop the model server, repeat either request, and confirm there is no yaw output. Restart the server for chapter 18.
-
-For an optional physical head survey, first verify the calibration for this specific dog in chapter 11 and clear the head's travel. Keep the dog stationary and start with the simulated model run above. From the PiDog console, append `--hardware --arm --config "$HOME/.config/pidog/pidog.conf"` to the live survey command. The adapter checks the three head offsets and survey travel before opening the HAT. The local worker requests the centered pose during cleanup. The robot's power switch provides independent control.[^6]
-
-[^1]: [Mission tests](../tests/test_missions.py)
-[^2]: [Qwen2.5 0.5B Instruct model files](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/main)
-[^3]: [QNX llama.cpp lab](https://qnx.github.io/codelabs/running-llama-cpp-qnx/index.html)
-[^4]: [QNX AArch64 package index](https://repo.oss.qnx.com/8.0.3/extra/aarch64/)
-[^5]: [llama.cpp grammars](https://github.com/ggml-org/llama.cpp/blob/master/grammars/README.md)
-[^6]: [Head adapter implementation](../lab/missions/agent.py)
-
-## 17. Give PiDog a tool-calling agent
-
-> ### Learning outcomes
->
-> - Type a task for PiDog and trace each tool call a local model makes on the Pi.
-> - Explain which checks run in Python before a tool moves the dog.
-> - Measure how prompt caching on the model server affects the time to each decision.
-
-Type **“Sit down and wag your tail three times.”** Qwen3.5-0.8B, a small language model running in llama.cpp on PiDog’s Raspberry Pi, chooses one tool at a time. A **tool** is a named function the application allows the model to request. PiDog’s tools are dog actions such as `set_posture` and `wag_tail`, and sensor reads such as `look_around`. Python checks each request, runs it with the upstream PiDog code from chapter 4, and sends the result back so Qwen can decide again. The model, the tools and the robot all stay on the board.[^1][^2]
-
-![A typed task enters the decision loop. Qwen chooses one tool call from the same 13 tools each turn. Python checks the call against the request gates, gait budget and repeat limit, then runs an upstream PiDog action or reads a Robot HAT sensor. The result returns to Qwen.](../production/diagrams/pidog-tool-agent.svg)
-
-Chapter 16 limited the model to one digit. Here Qwen chooses among 13 tools and fills in their arguments, so the program checks more: the call’s shape, whether the task asked for it, and the dog’s own sensors before a step.
-
-### Set up the model once
-
-Use the bundle from chapter 4. Run these commands **on PiDog**. Skip the package line if you installed llama.cpp in chapter 16. Download Qwen3.5-0.8B into its own folder and check its fingerprint. The PiCar course uses the same weights; PiDog’s tasks are typed, so it does not need the vision projector.[^3]
-
-**Sources** [Agent and tools](../lab/missions/dog_agent.py) · [Agent tests](../tests/test_dog_agent.py)
+In the first SSH session, install the QNX packages and download the model once. Wait for `Qwen3.5-0.8B-Q4_K_M.gguf: OK`. That confirms the file matches the expected checksum. If you already verified this model and installed the packages, skip to step 3.[^4]
 
 ```sh
 sudo apk --no-cache add llama.cpp=0.0.9006-r1 llama-server=0.0.9006-r1
@@ -154,7 +53,9 @@ bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517  Qwen3.5-0.8B-Q
 EOF
 ```
 
-Start the server in its own SSH session and leave it running between tasks. It listens only on the board’s loopback address. The library path selects llama.cpp’s matching math library. `--jinja` enables the model's chat template for tool calls, and `--reasoning off` asks for a direct answer. The two 128-token options on the last line are explained later in this chapter, where they set how long the first call of each task takes.[^4]
+### Step 3. Start the model server
+
+Keep the server running in the first terminal. It listens only on PiDog at `127.0.0.1:8085`. To restart it later, repeat just this block.
 
 ```sh
 cd ~/models/pidog-agent
@@ -163,274 +64,329 @@ LD_LIBRARY_PATH=/usr/lib/llama.cpp llama-server -m Qwen3.5-0.8B-Q4_K_M.gguf \
   -ub 128 --checkpoint-every-n-tokens 128 --host 127.0.0.1 --port 8085
 ```
 
-The model file is 532 MB. With this server running, `pidin info` on the 8 GB bench Pi reported 5.6 GB free, so chapter 16’s smaller server on port 8081 can keep running too.
+### Step 4. Ask PiDog to sit and wag its tail in simulation
 
-### Replay tool calls before using the model
-
-In a second session on PiDog, open the deployed bundle. A **replay** feeds recorded tool calls through the same checks as live model output, with the simulated Robot HAT from chapter 4. No model is needed.
+Open a **second SSH session** to PiDog. Check that the model is ready.
 
 ```sh
 cd ~/pidog-lab/pidog-qnx
-python3 lab/missions/dog_agent.py --task 'Sit, look around, then walk forward one step.' \
-  --replay '[["set_posture", {"posture": "sit"}], ["look_around", {}], ["walk", {"direction": "forward", "steps": 1}], ["finish", {"reply": "I sat, looked around and took one step."}]]'
+curl -fsS http://127.0.0.1:8085/health
 ```
 
-After the upstream library reports its devices, the replay prints each call and its result.
+Once you see `{"status":"ok"}`, run the task. The [PiDog agent](../lab/missions/dog_agent.py) takes about a minute to load the tool descriptions on our Pi. It runs one task in simulation and exits.
+
+```sh
+python3 -u lab/missions/dog_agent.py --task 'Sit down and wag your tail three times.'
+```
+
+### Step 5. Check the two actions in the log
+
+Here’s what our Pi printed after startup. Your timings and final wording may vary.
 
 ```text
 PiDog is ready (simulated Robot HAT).
-Task: Sit, look around, then walk forward one step.
-Replay called set_posture(posture="sit") (0.00s)
-Tool result: Now sitting.
-Replay called look_around() (0.00s)
-Tool result: Looked around: left 42 cm, right 42 cm, ahead 42 cm. PiDog is sitting.
-Replay called walk(direction="forward", steps=1) (0.00s)
-Tool result: Stood up, then walked forward 1 step. PiDog is standing.
-Replay called finish(reply="I sat, looked around and took one step.") (0.00s)
-PiDog: I sat, looked around and took one step.
-```
-
-The walk stood the dog up first, because the gait presets start from standing. Now replay calls the program should refuse.
-
-```sh
-python3 lab/missions/dog_agent.py --task 'Stay here and look left.' \
-  --replay '[["walk", {"direction": "forward", "steps": 2}], ["look", {"direction": "left"}], ["finish", {"reply": "I looked left."}]]'
-python3 lab/missions/dog_agent.py --task 'Wag your tail.' --replay '[["wag_tail", {"times": 9}]]'
-```
-
-The first task never asked PiDog to walk, so `walk` returns `Not done: walk and turn need a request to walk or turn, so PiDog stayed in place.` The look still runs. The second asks for nine wags. The schema allows one to six, so the program prints `Hold: wag_tail() times must be 1 to 6` and exits with status 2 before any motion.
-
-### Type tasks with the simulated Robot HAT
-
-Now let Qwen choose. Start the agent without `--task` for an interactive prompt. It first loads the tool prompt into the server’s cache, which took 61 seconds on the bench Pi.
-
-```sh
-python3 -u lab/missions/dog_agent.py
-```
-
-At the `PiDog task>` prompt, try these tasks one at a time and read each call and result.
-
-- **Sit down and wag your tail three times.**
-- **Look to your right.**
-- **Walk forward one step.**
-- **Shake hands, then bark.**
-- **Fetch my slippers.**
-
-| Tool | What PiDog does |
-| --- | --- |
-| `set_posture(posture)` | Stand, sit or lie down. Standing from lying uses the upstream `sit_2_stand` preset. |
-| `walk(direction, steps)`, `turn(direction, steps)` | Up to four gait cycles. Runs only when the task asks to walk or turn. |
-| `look(direction)`, `look_around()` | Turn the head. Facing left, right or ahead, report the sonar distance that way. |
-| `head_gesture(gesture)`, `wag_tail(times)` | Nod, shake or tilt the head. Wag one to six times. |
-| `trick(name)` | Push-up, stretch, bark, howl, handshake, high five or scratch. A handshake sits first. |
-| `set_lights(style, color)` | Breath, boom, bark or solid chest lights in one of eight colors, or off. |
-| `read_sensors()` | Distance ahead, head pads, battery voltage, body pitch and roll. |
-| `wait_for_touch(seconds)`, `listen_for_sound(seconds)` | Wait for a pet on the head pads, or a loud sound and its side. Runs only when the task mentions petting or a sound. |
-| `finish(reply)` | End the task with a short first-person reply. |
-
-Each call’s result goes back to Qwen with the call’s ID, so the next decision can use it.
-
-```python lab/missions/dog_agent.py
-messages.append({"role": "tool", "tool_call_id": call_id, "content": result})
-```
-
-The upstream sound effects play through a QNX audio route. The bench PiDog had none, so `bark` and `howl` perform their motions and the result says `(no sound: no audio route)`.
-
-### Check every call before it runs
-
-Qwen sees all 13 tools on every turn. Python decides what actually runs.
-
-- **Shape.** Exactly one call per turn, a known tool name, the exact argument names, integers in range and values from the allowed list. Anything else stops the task with `Hold:`.
-- **Request gates.** `walk` and `turn` need words such as *walk*, *step*, *forward*, *come* or *turn* in the task, without *don’t*, *stay* or *stop*. The waiting tools need a request to be petted or to listen. A held tool returns `Not done: …` to Qwen and the dog stays put.
-- **Budgets.** Each task allows at most 8 calls, 150 seconds and 8 gait cycles. Change them with `--max-calls`, `--budget` and `--max-steps`. The same call twice in a row adds a reminder to the result; a third time ends the task.
-- **The dog’s own sensors.** Before each forward step, the sonar must report at least 30 cm (`--clearance`). A missing echo also stops the walk. After standing, a body tilted more than 25° refuses to walk.
-
-```python lab/missions/dog_agent.py
-result = refusal(task, name, steps_left)
-if result is None:
-    if name in LOCOMOTION:
-        arguments = dict(arguments, steps=min(arguments["steps"], steps_left))
-        steps_left -= arguments["steps"]
-    result = getattr(body, name)(**arguments)
-```
-
-```python lab/missions/dog_agent.py
-if direction == "forward":
-    cm = self._distance()
-    if cm is None or cm < self.clearance:
-```
-
-After each task, the agent stops any queued motion. Unless a task set the chest lights, they breathe cyan while PiDog waits and turn yellow while Qwen is deciding. Ctrl+C ends the session, and the port lays the dog down as it closes.[^5]
-
-### Why the first call of a task is slower
-
-Most of Qwen3.5’s layers keep a fixed-size running state instead of a growing cache of every earlier token. When a new request starts with the previous one, llama-server extends that state, which is why later calls in a task take about 7–16 seconds. It cannot rewind the state to an earlier token. It can only restore a saved **context checkpoint**. A new task changes the prompt right after the system message and tool list, about 1,350 tokens in, so the server restores the nearest earlier checkpoint and processes the rest.
-
-Two choices keep that cheap. The agent offers the same 13 tools on every request and applies the request gates in Python, so the long tool prompt never changes. `-ub 128 --checkpoint-every-n-tokens 128` processes prompts in 128-token batches and saves a checkpoint after each, so the nearest one is close to the change. At startup the agent sends the system message and tools once, which saves the checkpoints before you type.[^4]
-
-| Setting on the bench PiDog | Start-up | First call of each task |
-| --- | --- | --- |
-| Server defaults, tool list chosen per task | None | 25–55 s |
-| Same 13 tools every turn, 128-token batches and checkpoints | 61 s once | 10–13 s |
-
-### Run the tools on PiDog
-
-Put the calibrated dog on a level surface with room for its head and legs, and keep the HAT power switch within reach. Start with the legs held still: `--max-steps 0` gives every task a gait budget of zero, so `walk` and `turn` stay in place. Run one hardware program at a time. Add `--config PATH` if your calibration file is not at the default path.
-
-```sh
-cd ~/pidog-lab/pidog-qnx
-python3 -u lab/missions/dog_agent.py --hardware --max-steps 0
-```
-
-The bench session below followed the 61-second start-up. Lines starting with `Qwen called` are model decisions. `Tool result` lines come from Python and the robot’s sensors.
-
-```text
-PiDog is ready (hardware).
-PiDog task> Sit down and wag your tail three times.
 Task: Sit down and wag your tail three times.
-Qwen called set_posture(posture="sit") (11.86s)
+Qwen called set_posture(posture="sit") (12.17s)
 Tool result: Now sitting.
-Qwen called wag_tail(times=3) (8.93s)
+Qwen called wag_tail(times=3) (9.20s)
 Tool result: Wagged the tail 3 times. PiDog is sitting.
-Qwen called finish(reply="I sat down and wagged the tail three times.") (9.33s)
+Qwen called finish(reply="I sat down and wagged the tail three times.") (9.30s)
 PiDog: I sat down and wagged the tail three times.
-PiDog task> Look around and tell me how far the nearest obstacle is.
-Task: Look around and tell me how far the nearest obstacle is.
-Qwen called look_around() (10.04s)
-Tool result: Looked around: left 12 cm, right 44 cm, ahead 74 cm. PiDog is sitting.
-Qwen called look_around() (8.37s)
-Tool result: Looked around: left 12 cm, right 43 cm, ahead 73 cm. PiDog is sitting. That repeated your previous call. Call finish if the request is done.
-Qwen called finish(reply="I looked around and found the nearest obstacle is 12 cm to the left.") (14.12s)
-PiDog: I looked around and found the nearest obstacle is 12 cm to the left.
 ```
 
-In the same session, **“Nod, then set your chest lights to breathing blue.”** produced a nod and blue breathing lights. **“What is your battery voltage and are you level?”** read 8.30 V with a body pitch of 36° while sitting. For **“Fetch my slippers.”** Qwen first called `walk`, received `Not done`, and the dog stayed seated. Its final reply still said it would walk to the slippers. A small model’s reply can be wrong; the tool results record what the dog did.
+Each `Qwen called` line names a **tool**, a function the agent lets the model request. The agent sends your task and 13 tool descriptions to `/v1/chat/completions`. Qwen picks one tool per turn. Python checks its arguments, runs the allowed action and sends the result back to Qwen.
 
-When the floor is clear, restart without `--max-steps 0` and type **“Walk forward two steps, then turn left.”** Each forward step reads the sonar first. The bench run kept the legs still; the gait tools were exercised with the simulated Robot HAT.
+![Qwen chooses one tool. Python checks the call and sends the result back for the next decision.](../production/diagrams/pidog-tool-agent.svg)
 
-**Checkpoint** Type one task that needs two tools and one that PiDog cannot do. In the log, mark which lines Qwen chose, which a Python check decided, and which a sensor measured. On the bench Pi 5, each decision took about 7–16 seconds.
+**Checkpoint** Find `Now sitting.` before `wag_tail(times=3)`. Check that the next `Tool result` confirms three wags. The last call, `finish`, gives you a reply. The two tool results tell you what the simulator actually did.
 
-[^1]: [Agent and tool definitions](../lab/missions/dog_agent.py)
-[^2]: [Qwen3.5-0.8B model card](https://huggingface.co/Qwen/Qwen3.5-0.8B)
-[^3]: [Qwen3.5-0.8B GGUF weights](https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/tree/6ab461498e2023f6e3c1baea90a8f0fe38ab64d0)
-[^4]: [QNX-packaged llama-server source and options](https://github.com/ggml-org/llama.cpp/tree/c5a3bc39b1b0fe56954c6adb99e89b25d5e7b9cb/tools/server)
-[^5]: [Shutdown in the QNX compatibility layer](../qnx_pidog/compat.py)
+### Step 6. Run the same request on real hardware (optional)
 
-## 18. Multi-robot collaboration over ROS 2
+**This command moves the robot.** Use it after checking the simulated results and confirming PiDog’s alignment. The Python agent uses saved offsets when available. If this dog already sits and lies down correctly with the default settings, you can skip the file transfer. If alignment is uncertain or you lost a previous calibration, follow [chapter 10, step 5](#10-follow-a-servo-command-from-angle-to-pulse-step-5) first.
+
+Stop other HAT programs. Give PiDog room to sit and lie down on a level surface and keep the power switch within reach. Leave the model server running and use the **second PiDog SSH session**.
+
+```sh
+cd ~/pidog-lab/pidog-qnx &&
+python3 -u lab/missions/dog_agent.py --hardware --max-steps 0 --task 'Sit down and wag your tail three times.'
+```
+
+`--hardware` selects the physical Robot HAT. `--max-steps 0` blocks walking and turning. The legs, head and tail can still move.
+
+**Checkpoint** Look for `PiDog is ready (hardware).` Watch PiDog sit, count the three wags and compare them with the two tool results. The agent asks PiDog to lie down as it exits.
+
+Stop the server with Ctrl+C in the first terminal when you’re done. The [ROS 2 patrol](#16-multi-robot-collaboration-over-ros-2) runs without a model.
+
+[^1]: [Qwen3.5-0.8B model card](https://huggingface.co/Qwen/Qwen3.5-0.8B)
+[^2]: [Qwen3.5-0.8B Q4_K_M GGUF weights](https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/blob/6ab461498e2023f6e3c1baea90a8f0fe38ab64d0/Qwen3.5-0.8B-Q4_K_M.gguf)
+[^3]: [QNX llama.cpp lab](https://qnx.github.io/codelabs/running-llama-cpp-qnx/index.html)
+[^4]: [QNX AArch64 package index](https://repo.oss.qnx.com/8.0.3/extra/aarch64/)
+
+## 16. Multi-robot collaboration over ROS 2
 
 > ### Learning outcomes
 >
-> - Trace a shared mission from PiCar’s arrival at stand-off to PiDog’s acknowledgment.
-> - Run each robot’s model on its own board and check what crossed the network.
-> - Stop one participant during the exercise and verify how the other responds.
+> - Follow a patrol from PiCar’s request to PiDog’s reply.
+> - Calculate how far PiDog should walk using its own sonar reading.
+> - Run two C++ nodes over ROS 2 and test what happens when PiDog gets no echo.
+> - Use the dashboard to run one supervised patrol on real hardware and verify the handoff.
 
-A PiCar approaches its marker and stops at stand-off. Its PiDog teammate waits for that state, surveys the area from its current position and acknowledges completion. Start by running both roles in separate terminals on one PiDog. You can then move the PiCar role to a second board without changing the message definition.
+PiCar patrols the orchard. After 20 seconds it asks PiDog to investigate. PiDog checks for the wooden reindeer, measures the distance, walks toward it, sits and howls once. PiCar waits for the result.
 
-### Choose the boundary between the robots
+<!-- video:orchard -->
 
-ROS 2 Jazzy supplies typed messages, discovery, QoS and inspection tools for the inter-robot link. Its Fast DDS implementation speaks the OMG DDSI-RTPS wire protocol. QNX messages and pulses serve the board-local GPIO and camera drivers from earlier chapters. QNX's POSIX Publish Subscribe provides another local option for sharing state among processes. Keeping head angles and calibration local lets the fleet protocol express task progress using four fields.[^1][^2][^3]
+**Already have both robots set up?** [Go to the hardware test](#16-multi-robot-collaboration-over-ros-2-step-7) to run the patrol through the dashboard.
 
-```text lab/missions/ros2/qnx_robot_mission/msg/MissionStatus.msg
-string<=32 mission_id
-uint32 sequence
-uint8 robot
-uint8 state
-```
+### Step 1. Replay the orchard patrol
 
-The included package and UDP profile are a pinned snapshot of the PiCar course. Both boards build the same ROS interface. In the C++ receive callback, a fresh status must match the expected robot and mission ID, have a strictly increasing sequence, and carry a defined state before it can renew the local peer lease. Each controller measures elapsed time on its own steady clock. The two clocks can have different wall-clock settings.[^4][^5]
+In the simulator below, select **Howl audio** if you want to hear PiDog, then press **Play**. Watch which robot measures the distance. Change the starting range and replay the mission. What happens when you choose **No echo**?
 
-### Build and inspect the two roles
+Steps 1–6 simulate the cameras, sonar and movement. Start in the browser, run two C++ nodes on one QNX board, then try two boards if you have them. The simulation needs no model servers.
 
-On PiDog, build the included package from the deployed bundle. ROS interface generation needs the Python development packages on this Quick Start image.
+<!-- codelab:patrol -->
+
+**The handoff** uses a ROS 2 service called `/qnx_robot_training/sim/inspect_orchard`. PiCar is the client. Its empty `Trigger` request means “investigate now.” PiDog is the server. It returns a success flag and a message when it finishes. The signal carries no distance or steering command. The original timed demo also sent just one request after 20 seconds, even if PiCar hadn’t seen the deer.[^1]
+
+### Step 2. Build the simulation on QNX
+
+On your **workstation**, open a terminal in `qnx-pidog-port`. Copy the ROS package to its own lab folder and sign in. You can use PowerShell or Bash.
 
 ```sh
-cd ~/pidog-lab/pidog-qnx
+ssh pidog-qnx "mkdir -p orchard-lab"
+scp -O -r lab/missions/ros2 pidog-qnx:orchard-lab/
+ssh pidog-qnx
+```
+
+On **PiDog**, install ROS 2 Jazzy and build the two roles. If the packages are already installed, skip the `sudo apk` line. Wait for `1 package finished` before continuing. Keep this SSH window as **terminal A**.[^2]
+
+```sh
+cd ~/orchard-lab
 sudo apk --no-cache add ros2-jazzy=20260128-r1 python3-dev python3-numpy-dev
 . /opt/ros/jazzy/setup.sh
-colcon build --merge-install --base-paths lab/missions/ros2 --cmake-args -DCMAKE_BUILD_TYPE=Release
+colcon build --merge-install --base-paths ros2 --cmake-args -DCMAKE_BUILD_TYPE=Release
 ```
 
-Run the next block in **each** participating PiDog shell. A separate ROS domain keeps other teams' nodes out of the exercise. Choose a domain shared by your own terminals. The supplied Fast DDS profile selects UDPv4, which also allows the same transport to work across two devices.[^6]
+**Source** [C++ patrol simulator](../lab/missions/ros2/qnx_robot_mission/src/patrol_sim.cpp) · [Package build](../lab/missions/ros2/qnx_robot_mission/CMakeLists.txt) · [Fast DDS profile](../lab/missions/ros2/fastdds-qnx.xml)
+
+### Step 3. Start PiDog’s inspection service
+
+In **terminal A**, load the lab, inspect the service type and start the simulated dog. The empty section above `---` is the request. Below it you’ll see `bool success` and `string message`. Leave PiDog waiting.
 
 ```sh
-cd ~/pidog-lab/pidog-qnx
+cd ~/orchard-lab
 . /opt/ros/jazzy/setup.sh
 . install/setup.sh
-export RMW_IMPLEMENTATION=rmw_fastrtps_cpp ROS_DOMAIN_ID=24
+export RMW_IMPLEMENTATION=rmw_fastrtps_cpp ROS_DOMAIN_ID=31
 export ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET
-export FASTRTPS_DEFAULT_PROFILES_FILE="$PWD/lab/missions/ros2/fastdds-qnx.xml"
-ros2 interface show qnx_robot_mission/msg/MissionStatus
+export FASTRTPS_DEFAULT_PROFILES_FILE="$PWD/ros2/fastdds-qnx.xml"
+ros2 interface show std_srvs/srv/Trigger
+ros2 run qnx_robot_mission patrol_sim pidog
 ```
 
-Start the dog role in terminal A and the simulated car role in terminal B. Both processes stay alive to publish their final status. Open a third configured shell to inspect the topic.
+The ROS domain groups the two nodes. `SUBNET` enables discovery on the local network. Choose a different `ROS_DOMAIN_ID` for each team and use it in both terminals. The Fast DDS profile uses UDPv4 on QNX. The simulator has its own service name, separate from the live [PiDog + PiCar Patrol dashboard](#18-deploy-pidog--picar-patrol).[^3]
+
+### Step 4. Send one request from PiCar
+
+Open **terminal B** on the workstation and sign in to the **same board** with `ssh pidog-qnx`. Run this block there. The patrol runs at four times normal speed, so you’ll see the signal after about five seconds.
 
 ```sh
-# A · PiDog with an in-memory Robot HAT
-ros2 run qnx_robot_mission mission_peer pidog survey01 python3 lab/missions/agent.py --replay LOOK
-# B · PiCar stand-in with an immediately successful worker
-ros2 run qnx_robot_mission mission_peer picar survey01
-# C · Inspect live status
-ros2 topic echo /qnx_robot_training/mission/pidog
+cd ~/orchard-lab
+. /opt/ros/jazzy/setup.sh
+. install/setup.sh
+export RMW_IMPLEMENTATION=rmw_fastrtps_cpp ROS_DOMAIN_ID=31
+export ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET
+export FASTRTPS_DEFAULT_PROFILES_FILE="$PWD/ros2/fastdds-qnx.xml"
+ros2 run qnx_robot_mission patrol_sim picar
 ```
 
-| Watch the terminal | What the event tells you |
+| Where to look | What happens |
 | --- | --- |
-| Car prints `peer ready`, then `local stand-off` | The peer discovered the dog and completed its configured worker. In this run the car worker is simulated. |
-| Dog prints `peer stand-off`, then `local working` | Its ROS callback accepted the peer state and started the local head process. |
-| Dog prints the three yaw values, then `local surveyed` | Its local worker exited successfully. |
-| Car prints `peer surveyed` | The acknowledgment made a return trip through DDS. |
+| B · PiCar | The car patrols, then `t=20s call_pidog()` sends one request. |
+| A · PiDog | `camera=REINDEER` confirms the target. `seated sonar=135 cm` supplies the starting distance. |
+| A · PiDog | `travel_forward(distance_cm=125)` starts 12 full 10 cm gait cycles and one 5 cm partial cycle. |
+| A · PiDog | `sit` and `howl=1` finish the inspection. The terminal logs the howl. The browser replay offers sound. |
+| B · PiCar | `SUCCESS: PiDog walked 125 cm (estimated), sat and howled once` confirms the reply arrived. |
 
-### Move the car role to PiCar
+**Trace the request in C++** In `patrol()`, PiCar calls `async_send_request()` once. PiDog’s service calls `inspect()` to check the deer and compute the walk. PiCar waits for the reply with `spin_until_future_complete()`. This exercise ends after one inspection. In the live demo PiCar can keep patrolling.
 
-Stop the first run with Ctrl-C in each terminal. On PiDog, keep the chapter 16 model server running. On PiCar, deploy the companion course, build its ROS package and start its local model server. The companion model uses a generated camera frame and simulated motors by default. Apply the same domain and middleware settings on both boards and set each profile path to its local copy.[^7]
+**Checkpoint** PiDog subtracts a 10 cm target gap from 135 cm. It takes one seated reading, so the final gap is an estimate based on the simulated strides.
 
-Set `ROS_STATIC_PEERS` to the other board's numeric address in each peer shell. Replace the example addresses with your actual ones. Check `route -n get PEER_IP` on both boards if discovery fails. Chapter 1 covers duplicate wireless identities.
+```cpp lab/missions/ros2/qnx_robot_mission/src/patrol_sim.cpp
+constexpr int gap_cm = 10;
+constexpr int gait_cm = 10;
+const int travel_cm = range_cm - gap_cm;
+```
+
+### Step 5. Change the range and test a failed inspection
+
+In **A**, press Ctrl+C to stop the server. Restart it with an 85 cm reading.
 
 ```sh
-# PiDog, in the PiDog bundle with its ROS environment loaded
+ros2 run qnx_robot_mission patrol_sim pidog --range-cm 85
+```
+
+In **B**, run another patrol. Predict the travel before PiDog moves.
+
+```sh
+ros2 run qnx_robot_mission patrol_sim picar
+```
+
+Expect **75 cm** of travel and one howl. Now press Ctrl+C in **A** and restart without an echo.
+
+```sh
+ros2 run qnx_robot_mission patrol_sim pidog --no-echo
+```
+
+Repeat the PiCar command in **B**. Expect `HOLD: no sonar echo` and a nonzero client exit. PiDog stays seated and skips both the walk and the howl. Try `--no-deer` to reject the inspection before ranging. Valid readings span 10–300 cm. At 10–12 cm the dog is already close enough to howl without walking.
+
+### Step 6. Run the same mission across two boards
+
+Stop the server in **A** with Ctrl+C. You’ve completed the one-board mission.
+
+**Optional** To split the roles across two boards, repeat step 2 for **PiCar**, replacing `pidog-qnx` with `picar-qnx` in the workstation commands. Use one SSH session on each board. Enter the following block in **both** sessions. Keep their domain IDs the same.
+
+```sh
+cd ~/orchard-lab
+. /opt/ros/jazzy/setup.sh
+. install/setup.sh
+export RMW_IMPLEMENTATION=rmw_fastrtps_cpp ROS_DOMAIN_ID=31
+export ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET
+export FASTRTPS_DEFAULT_PROFILES_FILE="$PWD/ros2/fastdds-qnx.xml"
+```
+
+Replace the example addresses with the **other** robot’s IP address. Start **PiDog first** with PiCar’s address.
+
+```sh
 export ROS_STATIC_PEERS=192.168.2.35
-ros2 run qnx_robot_mission mission_peer pidog survey02 python3 lab/missions/agent.py --model-port 8081
-# PiCar, in the PiCar bundle with its ROS environment loaded
+ros2 run qnx_robot_mission patrol_sim pidog
+```
+
+On **PiCar**, use PiDog’s address.
+
+```sh
+export ROS_STATIC_PEERS=192.168.2.40
+ros2 run qnx_robot_mission patrol_sim picar
+```
+
+**Checkpoint** The same 125 cm plan now runs across two boards. If the service is unavailable, check the addresses, domain and server terminal. If the reply times out, PiCar reports an unknown outcome and sends no automatic retry. End the waiting server with Ctrl+C.
+
+### Step 7. Connect both robots to the live dashboard
+
+**Optional hardware test** Stop `patrol_sim` with Ctrl+C. For this test the **PiDog + PiCar Patrol** dashboard controls two physical robots. You can go straight here if the robots are already set up. The simulator never connects to the live service.
+
+On your **workstation**, open one terminal in [qnx-picar-port](https://github.com/JeffinWithYa/qnx-picar-port). Use the SSH aliases below or substitute your addresses, such as `qnxuser@192.168.2.35` for PiCar and `qnxuser@192.168.2.40` for PiDog. If you already have the dashboard open, reuse that tab. Otherwise run one command and leave it running.
+
+```bat tab=windows
+python -m lab.orchard_dashboard --picar picar-qnx --pidog pidog-qnx --port 8767
+```
+
+```sh tab=linux
+python3 -m lab.orchard_dashboard --picar picar-qnx --pidog pidog-qnx --port 8767
+```
+
+Open <http://127.0.0.1:8767/>. Choose **Pause both robots** if either is active. Check that both have stopped. The dashboard uses SSH for the cameras and controls. The boards use ROS 2 to talk to each other.
+
+**Choose one setup** below. Use one agent per board. Reuse a running pair only if the options match, tilt stops are enabled and both vision servers are ready. In each board’s SSH session, `pidin ar | grep '[l]ab.orchard_node'` shows an existing agent’s options. Stop a mismatched agent in its original terminal before replacing it.
+
+<details class="patrol-setup">
+<summary>Original demo boards · use the installed files</summary>
+
+Use this route if both boards have `~/orchard-stage/replay-controls-r1` and the demo models. The original PiDog launcher uses `--log-tilt-only`, which disables tilt stops. **Skip Connect to PiDog** and use the paused command below to keep tilt stops enabled. If that agent is running in the background, pause both robots, confirm they have stopped and end only that agent before continuing.
+
+**PiDog · vision server** In `ssh pidog-qnx`, check `curl -fsS http://127.0.0.1:8087/health`. If Qwen is ready, reuse it. If it’s loading, wait. Only run this block when the server is off.
+
+```sh
+cd ~/models/pidog-agent
+LD_LIBRARY_PATH=/usr/lib/llama.cpp llama-server -m Qwen3.5-0.8B-Q4_K_M.gguf \
+  --mmproj orchard-mmproj-F16.gguf --no-mmproj-offload --device none -ngl 0 \
+  -c 2048 -np 1 -t 3 --jinja --reasoning off --image-min-tokens 80 --image-max-tokens 128 \
+  --host 127.0.0.1 --port 8087
+```
+
+**PiDog · paused agent** In a second `ssh pidog-qnx` session, use PiCar’s address for `ROS_STATIC_PEERS`. These paths match the original demo. Leave this session open.
+
+```sh
+cd ~/orchard-stage/replay-controls-r1
+export COLCON_CURRENT_PREFIX=/opt/ros/jazzy
+. /opt/ros/jazzy/setup.sh
+export RMW_IMPLEMENTATION=rmw_fastrtps_cpp ROS_DOMAIN_ID=29 ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET
+export ROS_STATIC_PEERS=192.168.2.35
+export FASTRTPS_DEFAULT_PROFILES_FILE="$HOME/orchard-stage/fastdds-qnx.xml"
+python3 -u -m lab.orchard_node pidog --start-paused --inspect-on-handoff-once \
+  --qwen-port 8087 --pidog-root "$PWD/pidog-qnx" --camera "$HOME/pidog-camera-check/picar-snapshot" --unit 4
+```
+
+**PiCar** Check that the installed launcher uses `--start-paused --trajectory-patrol`, the right floor settings, domain 29 and PiDog’s IP. Choose **Connect to PiCar** if needed. It starts Qwen on port 8088, Whisper and the paused agent. If the settings don’t match, use the course setup instead.
+
+</details>
+
+<details class="patrol-setup">
+<summary>Course installations · start both agents yourself</summary>
+
+Use the [PiCar camera bundle](https://jeffinwithya.github.io/qnx-picar-port/#11-follow-camera-data-through-qnx-pulses) and [PiDog mission bundle](#15-run-a-local-llm-on-pidog). Follow the camera setup in [PiCar 14.1](https://jeffinwithya.github.io/qnx-picar-port/#141-deploy-pidog--picar-patrol) and [PiDog 18](#18-deploy-pidog--picar-patrol) to get `~/picar-qnx` on **both** boards. Use the agent commands here in place of the camera-only commands.
+
+Start Qwen with the vision projector on each board. Use [PiCar 13, step 4](https://jeffinwithya.github.io/qnx-picar-port/#13-give-the-picar-a-local-llm-mission-step-4) on port 8085 and **Start Qwen for vision tasks** in [PiDog 18, step 4](#18-deploy-pidog--picar-patrol-step-4) on port 8087. The buttons work without voice input.
+
+In fresh SSH terminals, replace each peer address with the **other board’s IP**. Use a ROS domain reserved for your pair. Use your live camera units (4 here). Unit 1 is the test pattern. Leave both commands running.
+
+**PiDog · `ssh pidog-qnx`** The one-shot option lets PiCar arm one inspection. PiDog pauses after handling it.
+
+```sh
+cd ~/picar-qnx
+. /opt/ros/jazzy/setup.sh
+export RMW_IMPLEMENTATION=rmw_fastrtps_cpp ROS_DOMAIN_ID=24 ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET
+export ROS_STATIC_PEERS=192.168.2.35
+export FASTRTPS_DEFAULT_PROFILES_FILE="$PWD/ros2/fastdds-qnx.xml"
+python3 -u -m lab.orchard_node pidog --start-paused --inspect-on-handoff-once \
+  --qwen-port 8087 --pidog-root "$HOME/pidog-lab/pidog-qnx" --camera "$HOME/pidog-lab/pidog-snapshot" --unit 4
+```
+
+**PiCar · `ssh picar-qnx`** Use your HAT revision and [measured floor settings](https://jeffinwithya.github.io/qnx-picar-port/#5-interpret-three-reflectance-channels). The patrol option enables **Start full demo**.
+
+```sh
+cd ~/picar-qnx
+. /opt/ros/jazzy/setup.sh
+export RMW_IMPLEMENTATION=rmw_fastrtps_cpp ROS_DOMAIN_ID=24 ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET
 export ROS_STATIC_PEERS=192.168.2.40
 export FASTRTPS_DEFAULT_PROFILES_FILE="$PWD/ros2/fastdds-qnx.xml"
-ros2 run qnx_robot_mission mission_peer picar survey02 python3 lab/agent_mission.py --require-standoff
+python3 -u -m lab.orchard_node picar --start-paused --trajectory-patrol \
+  --qwen-port 8085 --hat v4 --config "$HOME/floor.conf" --controller ./picar-native --camera ./picar-snapshot --unit 4
 ```
 
-**Checkpoint** Compare both logs. On the car, look for `intent=APPROACH_AND_LOOK source=llama-server`, the range guard's stand-off and finally `peer surveyed`. On the dog, look for `peer stand-off`, `intent=LOOK source=llama-server`, the three head poses and `local surveyed`. Those observations separately establish what inference chose, what the controller did and what reached the other board.
+</details>
 
-In the two-board bench run, the marker occupied 7.5% of the PiCar fixture frame. Both QNX boards ran their own model. The PiDog completed the three simulated head writes and the PiCar received `peer surveyed (sequence 57)`. Sequence numbers vary with discovery and inference time.
+**Checkpoint** Both cards must show **Agent**, **Paused** and **Live camera**. Verify the two pictures change and show the actual floor and prop. If **Start full demo** is grey, check `--trajectory-patrol` on PiCar and `--inspect-on-handoff-once` on PiDog. Two camera feeds alone don’t confirm ROS discovery.
 
-### Remove a peer while the dog is working
+### Step 8. Run the patrol on real hardware
 
-```cpp lab/missions/ros2/qnx_robot_mission/src/mission_peer.cpp
-auto qos = rclcpp::QoS(rclcpp::KeepLast(1)).reliable().durability_volatile()
-               .deadline(400ms).lifespan(lease);
-```
+<aside class="patrol-live"><strong>Real motion</strong> PiCar can keep driving after PiDog finishes. Have one person watch each robot with access to its power switch. If either leaves its lane, press <strong>Pause both robots</strong>. If a robot fails to stop, switch it off. Closing the tab does not stop the robots.</aside>
 
-Each peer publishes every 200 ms. Reliable delivery can retry a lost sample, history keeps the newest status, and volatile durability gives a late joiner future publications. The 400 ms DDS deadline describes expected update frequency. An independent 800 ms application lease is checked by the local timer during work. That distinction matters when a peer vanishes.[^8]
+1. **Set the scene.** With both robots stopped, use separate, clear routes on level floor away from edges. Check PiCar’s floor sensors and PiDog’s alignment first. Center the stationary wooden reindeer in PiDog’s seated view with a flat backing at sonar height. Leave room for the entire approach. Use a starting range of 135 cm to compare with the simulation.[^4]
+2. **Check the view.** Choose **Detect deer** to test PiCar’s vision while parked. Wait for the result. Keep the dashboard tab open and unmuted.
+3. **Run one take.** In **Reindeer demo**, click **Start full demo** once. PiCar first calls the ROS 2 service `/qnx_robot_training/stage/live/inspect_orchard/arm` and starts patrolling. About 20 seconds into the patrol it calls `/qnx_robot_training/stage/live/inspect_orchard` once, even if PiCar missed the deer.
+4. **Read Agent activity** on both cards. Compare the measured range with the requested travel. For a 135 cm echo, expect the sequence below.
+5. **End the take.** As soon as PiDog finishes or either robot reports a hold, click **Pause both robots**. Verify both say **Paused** and have physically stopped before touching the robots or resetting the scene.
 
-**Final exercise** Stop both previous nodes. Use two prepared shells on the PiDog and a fresh ID. Run the dog with a deliberately slow local worker in A and the simulated car in B.
+| Look at | Evidence of a successful run |
+| --- | --- |
+| PiCar | `call_pidog()` and the outgoing inspection request. |
+| PiDog | `Received an exhibit inspection request over ROS 2.` followed by `REINDEER`, the seated range and `travel_forward(distance_cm=125)`. |
+| Both | PiDog walks, sits and performs the howl. Look for the completed gait plan and howl result back on PiCar. The dashboard plays the sound on your workstation. |
 
-```sh
-# A
-ros2 run qnx_robot_mission mission_peer pidog loss01 sleep 20
-# B
-ros2 run qnx_robot_mission mission_peer picar loss01
-```
+PiDog plans from one seated reading. The 10 cm gap is an estimate. If vision, sonar or tilt checks fail, pause both robots and read the reported reason. A missing reply leaves the outcome unknown. Check both robots before trying again.
 
-As soon as A prints `local working`, press Ctrl-C in B. A should report `peer lease expired or peer is holding` and `local hold` on a subsequent timer tick. The C++ node starts each worker with `posix_spawnp()` in its own process group. Its cancellation path sends that group SIGTERM, waits for exit and escalates if needed. Measure the delay from the last accepted heartbeat. Scheduling, timer cadence and process cleanup all contribute. For a rejection case, restart both nodes using different IDs and verify the dog stays ready. Use the matching fresh ID for recovery. These exercises measure behavior on the Quick Start stack. A production safety claim requires a system hazard analysis, a certified deployment configuration and independent verification.[^9]
+**Test just the handoff** After resetting, **Send ROS handoff** keeps PiCar parked and asks **PiDog to inspect the prop**. PiDog can walk and howl if its checks pass. It skips the patrol timer. Use the same clear lane and stop procedure.
 
-[^1]: [QNX ROS 2 port](https://github.com/qnx-ports/build-files/blob/main/ports/ros2/ros2-jazzy/README.md)
-[^2]: [OMG DDSI-RTPS](https://www.omg.org/spec/DDSI-RTPS/)
-[^3]: [QNX POSIX Publish Subscribe](https://github.com/qnx/qnx-posix-publish-subscribe)
-[^4]: [Pinned ROS package](../lab/missions/ros2/UPSTREAM)
-[^5]: [C++ mission peer](../lab/missions/ros2/qnx_robot_mission/src/mission_peer.cpp)
-[^6]: [UDPv4 profile](../lab/missions/ros2/fastdds-qnx.xml)
-[^7]: [PiCar model and ROS setup](https://github.com/JeffinWithYa/qnx-picar-port/blob/8f1aa4970e4c3d8296b2f59dd890853456da32ac/docs/codelab.md#13-give-the-picar-a-local-llm-mission)
-[^8]: [ROS 2 Jazzy QoS policies](https://github.com/ros2/ros2_documentation/blob/jazzy/source/Concepts/Intermediate/About-Quality-of-Service-Settings.rst)
-[^9]: [QNX OS for Safety](https://qnx.software/en/software/products-and-solutions/qnx-os-and-os-for-safety)
+**Finish** Once both robots are parked, stop the agents you launched with Ctrl+C in their SSH sessions, then close the dashboard with Ctrl+C. Services started by **Connect** keep running. If the gesture was silent, check `../pi_dog/pidog/sounds/howling.mp3` or pass `--howl-file` with its location when launching the dashboard.
 
-## 19. Stop PiDog after the agent crashes
+**Sources** [Dashboard controls](https://github.com/JeffinWithYa/qnx-picar-port/blob/main/lab/orchard_web/app.js) · [Live ROS 2 handoff](https://github.com/JeffinWithYa/qnx-picar-port/blob/main/lab/orchard_node.py) · [PiDog inspection](https://github.com/JeffinWithYa/qnx-picar-port/blob/main/lab/orchard_station.py) · [Walk and howl](https://github.com/JeffinWithYa/qnx-picar-port/blob/main/lab/finish_test.py)
+
+[^1]: [ROS 2 Trigger request and response](https://github.com/ros2/common_interfaces/blob/jazzy/std_srvs/srv/Trigger.srv) · [Original orchard demo](https://github.com/JeffinWithYa/qnx-picar-port/blob/main/lab/orchard_web/demo-runbook.md)
+[^2]: [ROS 2 Jazzy on QNX](https://github.com/qnx-ports/build-files/blob/main/ports/ros2/ros2-jazzy/README.md)
+[^3]: [ROS 2 discovery settings](https://docs.ros.org/en/jazzy/Tutorials/Advanced/Improved-Dynamic-Discovery.html)
+[^4]: [PiDog servo alignment](https://docs.sunfounder.com/projects/pidog/en/latest/python/py_0_calibrate.html) · [PiCar-X calibration](https://docs.sunfounder.com/projects/picar-x-v20/en/latest/python/python_calibrate.html)
+
+## 17. Stop PiDog after the agent crashes
 
 > ### Learning outcomes
 >
@@ -440,12 +396,29 @@ As soon as A prints `local working`, press Ctrl-C in B. A should report `peer le
 
 Ask the agent to walk forward for up to **30 seconds**. The agent requests the walk, then a separate `pidog-native` process decides whether each gait frame can proceed. One second after the first forward frame completes, the demo runner kills the agent. Your cue to introduce the obstacle is the line confirming agent exit. A front echo at **30 cm or less** should end the walk.
 
-### Rehearse with simulated servos
+### Step 1. Replay a walk with simulated servos and sonar
 
-Rebuild and deploy the full chapter 4 bundle. This exercise uses the current native controller and its matching Python gait worker. Start with a fixed tool choice and simulated sonar. The simulated path starts clear at 42 cm and presents an obstacle at 12 cm about five seconds after walking starts. [Build and deploy](#4-build-and-deploy-the-pidog-port) · [Demo runner](../lab/missions/fault_demo.py) · [Tool-calling agent](../lab/missions/dog_agent.py)
+Start with the [standalone C++ controller](#3-build-and-deploy-the-pidog-port). In a PiDog SSH session, inject three failures with simulated I/O. You can also substitute `./build/pidog-native-host` on Linux or WSL.
 
 ```sh
 cd ~/pidog-lab/pidog-qnx
+./pidog-native guarded-forward --scenario blocked
+./pidog-native guarded-forward --scenario tilt
+./pidog-native guarded-forward --scenario imu-failure
+```
+
+Expect `frames=0` in all three runs. An obstacle is a normal stop. Tilt and missing IMU data produce a nonzero exit. Check the order of the conditions in `guarded_forward()`. Which sensor stopped the command when the range was 42 cm?
+
+```cpp native/dog_lab.cpp
+const auto result = dog::check_tilt(board.imu_sample(), bias);
+if (result == dog::MotionResult::tilted) { reason = "tilt"; break; }
+if (result == dog::MotionResult::imu_unavailable) { reason = "imu_unavailable"; break; }
+if (monotonic_ns() - sample_ns > 250'000'000) { reason = "stale_range"; break; }
+```
+
+For the crash experiment, use the [mission bundle from chapter 15](#15-run-a-local-llm-on-pidog). The [runner](../lab/missions/fault_demo.py) starts the [agent](../lab/missions/dog_agent.py) and the C++ controller as separate processes. Only the controller reads sonar and the IMU and generates gait frames. The simulated path starts clear at 42 cm and presents an obstacle at 12 cm about five seconds after walking starts.
+
+```sh
 python3 -m lab.missions.fault_demo --replay
 ```
 
@@ -455,6 +428,8 @@ Try the same run with a clear simulated path. PiDog should report `reason=deadli
 python3 -m lab.missions.fault_demo --replay --scenario clear
 ```
 
+#### Workstation alternative
+
 For a workstation rehearsal, run these commands from the repository root in Linux or WSL. The host controller uses the same obstacle decision with simulated servo and sensor I/O.
 
 ```sh
@@ -462,28 +437,41 @@ make host-native
 python3 -m lab.missions.fault_demo --controller ./build/pidog-native-host --replay
 ```
 
-### Run the walk on PiDog
+### Step 2. Try the live model with simulated servos
 
-1. Start the chapter 17 Qwen server on loopback port 8085. From the deployed directory, run `python3 -m lab.missions.fault_demo` to try the live model with simulated servos. [Model setup](#17-give-pidog-a-tool-calling-agent)
-2. Put the calibrated dog on a level floor, facing along a clear path with a reflecting surface ahead. The worker uses this dog’s saved servo offsets, stands the dog and centers its head. From the same directory, verify `./pidog-native --hardware sonar` with a flat board at head height, first beyond 30 cm and then inside 30 cm. Remove the board, stop other motion programs and keep the HAT switch within reach. [Servo calibration](#11-follow-a-servo-command-from-angle-to-pulse) · [Sonar exercise](#6-time-an-ultrasonic-echo-with-qnx-gpio)
-3. Run the command below. Once `event=agent_exit` appears, slide the board into the front beam from the side, within 30 cm and clear of the legs. Watch the dog stop advancing and settle. Remove the board and confirm it stays put. Ctrl+C ends a trial early.
+On PiDog, reuse the [chapter 15 Qwen3.5 server](#15-run-a-local-llm-on-pidog) on loopback port 8085. In a second PiDog SSH session, try the live model with simulated servos.
+
+```sh
+cd ~/pidog-lab/pidog-qnx
+python3 -m lab.missions.fault_demo
+```
+
+### Step 3. Check the physical setup and sonar threshold
+
+Put the calibrated dog on a level floor, facing along a clear path with a reflecting surface ahead. Check `./pidog-native calibration`. The controller starts in a lying pose and centers the head. It uses the saved `imu_acc_offset` or takes ten stationary samples to estimate the bias before standing. Keep the dog still and level during startup. From the same directory, verify `./pidog-native --hardware sonar` with a flat board at head height, first beyond 30 cm and then inside 30 cm. Remove the board, stop other motion programs and keep the HAT switch within reach. [Servo calibration](#10-follow-a-servo-command-from-angle-to-pulse) · [Sonar exercise](#5-time-an-ultrasonic-echo-with-qnx-gpio)
+
+### Step 4. Introduce the obstacle after the agent exits
+
+Start the physical trial in the same PiDog shell. Once `event=agent_exit` appears, slide the board into the front beam from the side, within 30 cm and clear of the legs. Watch the dog stop advancing and settle. Remove the board and confirm it stays put. Ctrl+C ends a trial early.
 
 ```sh
 python3 -m lab.missions.fault_demo --hardware --arm
 ```
 
+### Step 5. Check that the decisive reading followed the crash
+
 | Evidence in order | What to check |
 | --- | --- |
-| `event=moving` | The calibrated worker acknowledged the first forward gait frame. |
+| `event=moving` | The C++ controller finished the first forward frame and its dwell interval. |
 | `event=agent_exit` | The runner confirmed `SIGKILL` on the tool-calling agent’s PID. Qwen’s model server has its own PID and can serve the next trial. |
-| `event=stopped reason=obstacle` | The native controller withheld the next forward frame and the worker acknowledged settling. Read the decisive `range_cm` and `sample_ns`. |
+| `event=stopped reason=obstacle` | The controller withheld the next forward frame and completed its settling sequence. Read the decisive `range_cm` and `sample_ns`. |
 | `result=PASS` | Check that `sample_ns` exceeds the exit line’s `confirmed_ns`. On hardware, also record whether PiDog stopped before reaching the board. |
 
 If Qwen chooses `hold`, the runner leaves the dog parked. A tilted body, missing echo or obstacle already in the beam can also keep the dog from taking its first step. A clear path can take it all the way to its time limit. Read the stop reason and use a fresh run to repeat the obstacle trial.
 
-**Verified simulator run.** With live Qwen3.5-0.8B (Q8_0) and simulated robot I/O on Linux, the runner confirmed the agent’s exit at `93589219683` ns. The obstacle check began at `97583211863` ns and produced `result=PASS post_fault_obstacle_cm=12`.
+### Step 6. Trace one gait frame through QNX
 
-### Follow one gait frame through QNX
+Find the process that still owns the sonar after the agent exits. Follow its request from the GPIO read to the eight PWM writes for a leg frame.
 
 The agent and the controller run in separate address spaces. In the runner, Python’s `agent.kill()` uses POSIX `kill()` to send `SIGKILL` to that child PID. `agent.wait()` confirms the exit. The controller can still trigger GPIO 4 and read the echo on GPIO 17 by calling `MsgSend()` on the QNX GPIO resource manager. Before a transfer it uses `TimerTimeout()` to request a timeout for sending the request and awaiting a reply. [QNX process isolation](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.sys_arch/topic/kernel_THREADSANDPRO.html) · [QNX kill()](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/k/kill.html) · [QNX TimerTimeout()](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/t/timertimeout.html)
 
@@ -496,4 +484,92 @@ void bound_transfer()
 }
 ```
 
-The 20 ms timeout applies to an individual IPC transfer. Before requesting each forward frame, the controller needs a fresh echo beyond the threshold and time left in its budget. The gait worker checks a fresh, calibrated IMU sample and holds the gait if pitch or roll exceeds 25°. Otherwise it executes one frame, acknowledges it, then waits. That leaves at most one forward frame in progress if the board enters the beam between readings. The stop report follows the worker’s settle acknowledgment. [Native controller](../native/dog_lab.cpp) · [GPIO and worker IPC](../native/dog_qnx.cpp) · [Calibrated gait worker](../qnx_pidog/codelab_motion.py)
+The 20 ms timeout applies to each IPC transfer. Before a forward frame, the controller checks a fresh echo, reads the IMU and checks the time left in its budget. In `check_tilt()`, the calibrated X axis must still point down and neither pitch nor roll can exceed 25°. An empty accelerometer reading stops the walk.
+
+```cpp native/dog_motion.cpp
+const double pitch = std::atan2(y, std::hypot(x, z)) * degrees;
+const double roll = std::atan2(z, std::hypot(x, y)) * degrees;
+```
+
+`Motion::forward_frame()` writes one frame and waits for its dwell interval. There is no queue of future steps. The controller reserves 500 ms for the frame and checks the elapsed time when it returns. This can detect an overrun after a write, but cannot undo that write. The stop report follows `motion.settle()`. Verify the physical resting pose independently. [C++ controller](../native/dog_lab.cpp) · [GPIO and I²C](../native/dog_qnx.cpp) · [Motion and tilt checks](../native/dog_motion.cpp)
+
+## 18. Deploy PiDog + PiCar Patrol
+
+> ### Learning outcomes
+>
+> - Run the shared web app on your workstation and check PiDog’s camera over SSH while the dog stays paused.
+
+The [PiCar checkout](https://github.com/JeffinWithYa/qnx-picar-port) contains the [dashboard](https://github.com/JeffinWithYa/qnx-picar-port/blob/main/lab/orchard_dashboard.py) and the [board agent](https://github.com/JeffinWithYa/qnx-picar-port/blob/main/lab/orchard_node.py) for both robots.
+
+### Step 1. Launch the shared web app on your workstation
+
+Run the workstation commands from the root of `qnx-picar-port`. Use [PiDog’s SSH alias](#ssh-alias) and PiCar’s `picar-qnx`, or replace them with `user@host`. [Check key access](#ssh-keys) to each board before starting Patrol.
+
+One dashboard serves both robots. If it’s already running for PiCar, use that same tab. Port 8767 leaves 8765 free for the codelab.
+
+```bat tab=windows
+python -m lab.orchard_dashboard --picar picar-qnx --pidog pidog-qnx --port 8767
+```
+
+```sh tab=linux
+python3 -m lab.orchard_dashboard --picar picar-qnx --pidog pidog-qnx --port 8767
+```
+
+Open <http://127.0.0.1:8767/> in your browser. The dashboard forwards PiDog’s local port 8766 over SSH and finds any running agent. If a robot is active, choose **Pause both robots** and verify it stops. If PiDog’s camera is already live, go to step 4.
+
+**Original demo boards** Use the [paused PiDog command in chapter 16](#16-multi-robot-collaboration-over-ros-2-step-7) and go to step 4. The original **Connect to PiDog** launcher disables tilt stops. For a camera check you can leave Qwen off.
+
+### Step 2. Copy the shared code to a fresh PiDog installation
+
+**On the workstation** In a second terminal in `qnx-picar-port`, copy the shared Python code alongside the [PiDog mission bundle](#15-run-a-local-llm-on-pidog). Skip this transfer if PiDog already has `~/picar-qnx` from the PiCar codelab.
+
+```bat tab=windows
+python scripts/bundle.py --output build/orchard-pidog --archive build/orchard-pidog.tar
+scp build/orchard-pidog.tar pidog-qnx:
+ssh pidog-qnx "tar -xf orchard-pidog.tar"
+```
+
+```sh tab=linux
+python3 scripts/bundle.py --output build/orchard-pidog --archive build/orchard-pidog.tar
+scp build/orchard-pidog.tar pidog-qnx:
+ssh pidog-qnx "tar -xf orchard-pidog.tar"
+```
+
+### Step 3. Start the PiDog agent paused
+
+Connect with `ssh pidog-qnx` and stop other camera and motion programs. You’ll need [ROS 2 Jazzy](#16-multi-robot-collaboration-over-ros-2), NumPy, `libturbojpeg.so.0` and the [chapter 13 camera helper](#13-follow-camera-data-through-qnx-pulses). Unit 1 streams the test pattern. Use `--unit 4` for the [configured OV5647](../README.md#camera) on CAM/DISP1. Leave this session open.
+
+The paused camera check needs no model. For two-board discovery, set `ROS_STATIC_PEERS` to PiCar’s IP before starting the agent and use the same domain on [PiCar](https://jeffinwithya.github.io/qnx-picar-port/#14-coordinate-picar-and-pidog-over-ros-2).
+
+```sh
+cd ~/picar-qnx
+. /opt/ros/jazzy/setup.sh
+export RMW_IMPLEMENTATION=rmw_fastrtps_cpp ROS_DOMAIN_ID=24 ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET
+export FASTRTPS_DEFAULT_PROFILES_FILE="$PWD/ros2/fastdds-qnx.xml"
+python3 -u -m lab.orchard_node pidog --start-paused --qwen-port 8087 \
+  --pidog-root "$HOME/pidog-lab/pidog-qnx" --camera "$HOME/pidog-lab/pidog-snapshot" --unit 1
+```
+
+### Step 4. Verify the camera feed and close the session
+
+**Checkpoint** Confirm **Paused** and **Live camera** on PiDog’s card and check the pattern or camera view. Leave the motion and demo buttons untouched. If PiDog stays **Disconnected**, run `ssh -o BatchMode=yes pidog-qnx pidin info` on your workstation and check the agent terminal.
+
+<details>
+<summary>Optional · Start Qwen for vision tasks</summary>
+
+In a separate PiDog session, add the matching vision projector to the [chapter 15 Qwen3.5 model](#15-run-a-local-llm-on-pidog). The optional vision server uses the same GGUF plus a projector on port 8087. The typed agent uses port 8085.
+
+```sh
+cd ~/models/pidog-agent
+q=https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/6ab461498e2023f6e3c1baea90a8f0fe38ab64d0
+curl -fL -C - -o orchard-mmproj-F16.gguf "$q/mmproj-F16.gguf"
+echo "56e4c6cfe73b0c82e3e82bc518d7591997e61d81f723fc41a586f4fa69ea2453  orchard-mmproj-F16.gguf" | sha256sum -c - &&
+LD_LIBRARY_PATH=/usr/lib/llama.cpp llama-server -m Qwen3.5-0.8B-Q4_K_M.gguf \
+  --mmproj orchard-mmproj-F16.gguf --no-mmproj-offload --device none -ngl 0 \
+  -c 2048 -np 1 -t 3 --jinja --reasoning off --image-min-tokens 80 --image-max-tokens 128 \
+  --host 127.0.0.1 --port 8087
+```
+
+</details>
+
+When you finish, press Ctrl+C in the dashboard terminal to close the tunnels. Stop the agent separately with Ctrl+C in its SSH session. Services started by **Connect** keep running on the board.

@@ -1,7 +1,17 @@
 <header class="hero">
-  <div class="hero-copy">
+  <div class="hero-heading">
     <p class="eyebrow">Hands-on codelab</p>
     <h1 data-focus tabindex="-1">$title</h1>
+  </div>
+  <div class="hero-motion">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="$poster">
+      <img src="$motion" width="512" height="288" loading="lazy"
+           alt="PiDog walks across the rug toward a wooden reindeer.">
+    </picture>
+    <button type="button" hidden aria-label="Pause animation"></button>
+  </div>
+  <div class="hero-copy">
     $summary
     <a class="button hero-button" href="#1-flash-qnx-on-the-raspberry-pi" data-start>Start codelab</a>
     <a class="workbook-link" href="pidog-lab-sources.zip" download>Download lab sources</a>
@@ -9,7 +19,7 @@
   <div class="hero-graphic" aria-label="How PiDog software reaches the hardware">
     <p class="eyebrow">Software to hardware</p>
     <ol>
-      <li><span class="stack-icon cpp-icon" aria-hidden="true">C++</span><div><strong>Native controller</strong><span>Sample inputs and select a gait</span></div></li>
+      <li><span class="stack-icon cpp-icon" aria-hidden="true">C++</span><div><strong>Native controller</strong><span>Solve leg angles and apply calibration</span></div></li>
       <li><span class="stack-icon qnx-icon" aria-hidden="true"></span><div><strong>QNX resource managers</strong><span>GPIO and native devctl calls</span></div></li>
       <li><span class="stack-icon hardware-icon" aria-hidden="true"></span><div><strong>PiDog peripherals</strong><span>I²C, SPI, PWM and media</span></div></li>
     </ol>

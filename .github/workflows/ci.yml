@@ -36,8 +36,7 @@ jobs:
       - name: Build and exercise the C++17 lab on the host
         if: runner.os == 'Linux'
         run: |
-          make test-native
-          python3 lab/driver/build.py --host-test
+          make test-native test-cli test-imu
       - run: python scripts/prepare.py --output build/sim
       - run: python tests/check_bundle.py build/sim
       - name: Verify the bundled agent crash and post-crash ultrasonic stop

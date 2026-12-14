@@ -1,0 +1,166 @@
+WEBVTT
+
+1
+00:00:00.400 --> 00:00:03.880
+Who starts QNX on our Raspberry Pi 5?
+
+2
+00:00:04.000 --> 00:00:05.880
+Follow the light.
+
+3
+00:00:06.000 --> 00:00:10.180
+First, the Pi’s boot ROM starts
+the bootloader stored in EEPROM.
+
+4
+00:00:10.300 --> 00:00:15.080
+That’s Raspberry Pi firmware. It prepares
+RAM and selects our microSD card.
+
+5
+00:00:15.200 --> 00:00:18.680
+Here, the firmware does the
+initial program loader’s job.
+
+6
+00:00:18.800 --> 00:00:22.980
+In config.txt, the kernel
+setting names our QNX boot image.
+
+7
+00:00:23.100 --> 00:00:25.180
+The firmware loads it into RAM.
+
+8
+00:00:25.300 --> 00:00:28.028
+This image filesystem
+contains startup code,
+
+9
+00:00:28.028 --> 00:00:30.880
+procnto, a boot script
+and the first drivers.
+
+10
+00:00:31.000 --> 00:00:34.880
+When the processor jumps to
+startup, QNX takes control.
+
+11
+00:00:35.000 --> 00:00:38.880
+Startup is compiled QNX
+code written for this board.
+
+12
+00:00:39.000 --> 00:00:41.788
+It sets up the timer and
+interrupt controller,
+
+13
+00:00:41.788 --> 00:00:44.880
+then records their settings
+and the memory layout.
+
+14
+00:00:45.000 --> 00:00:48.080
+Those details go into a
+read-only system page.
+
+15
+00:00:48.200 --> 00:00:51.180
+Startup hands that page to procnto.
+
+16
+00:00:51.300 --> 00:00:55.280
+This QNX system process combines a
+microkernel and a process manager.
+
+17
+00:00:55.400 --> 00:00:58.880
+The microkernel schedules
+threads and passes messages.
+
+18
+00:00:59.000 --> 00:01:03.880
+The process manager starts programs.
+Procnto also manages memory and pathnames.
+
+19
+00:01:04.000 --> 00:01:07.680
+The process manager reads the
+boot script without a shell.
+
+20
+00:01:07.800 --> 00:01:11.580
+The build tool, mkifs, packed these
+instructions into startup-script.
+
+21
+00:01:11.700 --> 00:01:13.780
+First, a link to the shell.
+
+22
+00:01:13.900 --> 00:01:16.880
+The ampersand starts SLM in the background.
+
+23
+00:01:17.000 --> 00:01:19.280
+Then it waits for /system.
+
+24
+00:01:19.400 --> 00:01:22.680
+SLM stands for System Launch and Monitor.
+
+25
+00:01:22.800 --> 00:01:27.280
+It checks which dependencies are
+ready before starting each service.
+
+26
+00:01:27.400 --> 00:01:30.180
+Here, logging and PCI setup come first.
+
+27
+00:01:30.300 --> 00:01:34.280
+Then the SD driver gives
+QNX access to the card.
+
+28
+00:01:34.400 --> 00:01:39.880
+A shell script mounts the partitions.
+System files appear under /usr.
+
+29
+00:01:40.000 --> 00:01:43.880
+/system points there.
+The boot script can now continue.
+
+30
+00:01:44.000 --> 00:01:47.980
+SLM can keep starting services,
+including networking.
+
+31
+00:01:48.100 --> 00:01:53.880
+You can still see the boot image. Use
+pidin to find imagefs in the system page.
+
+32
+00:01:54.000 --> 00:01:57.880
+List /proc/boot to see
+the files it supplied.
+
+33
+00:01:58.000 --> 00:02:00.980
+And df shows the writable data partition.
+
+34
+00:02:01.100 --> 00:02:04.880
+That’s where we put our
+PiCar and PiDog programs.
+
+35
+00:02:05.000 --> 00:02:09.100
+We launch them ourselves,
+after QNX has booted.

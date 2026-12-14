@@ -1,6 +1,7 @@
 "use strict";
 
 const lessons = [...document.querySelectorAll("[data-lesson]")];
+const filmViewer = document.querySelector(".film-viewer");
 const steps = [...document.querySelectorAll("[data-step]")];
 const storageKey = "qnx-pidog-codelab-v1";
 const progress = document.querySelector("#lesson-progress");
@@ -18,10 +19,15 @@ try {
 } catch {
   // The lab remains usable when storage is unavailable.
 }
-const knownIds = new Set(lessons.map(lesson => lesson.id));
-const completed = new Set(Array.isArray(saved.completed)
-  ? saved.completed.filter(id => knownIds.has(id))
-  : []);
+// A completed earlier version counts once even when the chapter was renamed.
+const prior = new Set(Array.isArray(saved.completed) ? saved.completed : []);
+const completed = new Set();
+for (const lesson of lessons) {
+  const predecessors = [...lesson.querySelectorAll("[data-previous-lesson]")];
+  if (prior.has(lesson.id) || predecessors.some(alias => prior.has(alias.id))) {
+    completed.add(lesson.id);
+  }
+}
 
 function saveProgress() {
   try {
@@ -51,6 +57,7 @@ function updateProgress() {
 }
 
 function showLesson(index, focus = false) {
+  if (filmViewer.open) filmViewer.close();
   active = index;
   const lesson = lessons[index];
   for (const [lessonIndex, item] of lessons.entries()) {
@@ -60,6 +67,12 @@ function showLesson(index, focus = false) {
     else steps[lessonIndex].removeAttribute("aria-current");
   }
   setOutline(false);
+  // A deep link can open a lesson below the visible part of the desktop outline.
+  const step = steps[index];
+  if (step.offsetTop < sidebar.scrollTop ||
+      step.offsetTop + step.offsetHeight > sidebar.scrollTop + sidebar.clientHeight) {
+    sidebar.scrollTop = step.offsetTop - (sidebar.clientHeight - step.offsetHeight) / 2;
+  }
   position.textContent = "Lesson " + (index + 1) + " of " + lessons.length;
   next.textContent = index === lessons.length - 1 ? "Finish codelab" : "Next lesson";
   previous.disabled = index === 0;
@@ -158,6 +171,135 @@ function copyButton(code, label) {
   return copy;
 }
 
+function setupWalkthroughs() {
+  const screen = filmViewer.querySelector(".film-screen");
+  const heading = filmViewer.querySelector("#film-heading");
+  const note = filmViewer.querySelector(".film-note");
+  const positions = new Map();
+  filmViewer.addEventListener("close", () => {
+    const video = screen.querySelector("video");
+    if (video) {
+      video.pause();
+      if (video.currentTime) positions.set(video.src, video.ended ? 0 : video.currentTime);
+      video.removeAttribute("src");
+      video.load();
+    }
+    screen.replaceChildren();
+  });
+  filmViewer.addEventListener("click", event => {
+    if (event.target === filmViewer) filmViewer.close();
+  });
+  for (const card of document.querySelectorAll(".walkthrough")) {
+    const { movie, subtitles, youtube } = card.dataset;
+    card.addEventListener("click", () => {
+      // File URLs have no HTTP referrer for the YouTube embed.
+      const watchURL = "https://youtu.be/" + youtube;
+      if (!movie && location.protocol === "file:") {
+        window.open(watchURL, "_blank", "noopener");
+        return;
+      }
+      heading.textContent = card.querySelector("strong").textContent;
+      note.textContent = card.querySelector(".film-info > span:last-child").textContent;
+      if (youtube) {
+        const link = document.createElement("a");
+        link.href = watchURL;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "Watch on YouTube";
+        note.append(" ", link);
+      }
+      filmViewer.showModal();
+      if (!movie) {
+        const embed = document.createElement("iframe");
+        embed.title = heading.textContent;
+        embed.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+        embed.allowFullscreen = true;
+        embed.referrerPolicy = "strict-origin-when-cross-origin";
+        embed.src = "https://www.youtube-nocookie.com/embed/" + youtube + "?autoplay=1&playsinline=1";
+        screen.replaceChildren(embed);
+        return;
+      }
+      const video = document.createElement("video");
+      video.controls = true;
+      video.playsInline = true;
+      video.setAttribute("aria-label", heading.textContent);
+      video.poster = card.querySelector("img").src;
+      if (subtitles) {
+        const track = document.createElement("track");
+        const soundCues = movie === "videos/orchard.mp4";
+        track.kind = soundCues ? "captions" : "subtitles";
+        track.label = soundCues ? "English sound cues" : "English narration";
+        track.srclang = "en";
+        track.src = subtitles;
+        track.default = !soundCues;
+        video.append(track);
+      }
+      video.src = movie;
+      if (positions.has(video.src)) video.currentTime = positions.get(video.src);
+      video.addEventListener("error", () => {
+        if (!video.isConnected) return;
+        const link = document.createElement("a");
+        link.href = movie;
+        link.textContent = "Open the MP4";
+        link.target = "_blank";
+        note.prepend("This browser couldn’t play the video. ", link, ". ");
+      });
+      screen.replaceChildren(video);
+      video.play().catch(() => {}); // Native controls remain available if autoplay is restricted.
+    });
+  }
+}
+
+function setupOverviewMotion() {
+  const poster = document.querySelector(".hero-motion source");
+  const button = document.querySelector(".hero-motion button");
+  const reducedMotion = window.matchMedia(poster.media);
+  function setPaused(paused) {
+    poster.media = paused ? "all" : "not all";
+    button.classList.toggle("paused", paused);
+    button.setAttribute("aria-label", paused ? "Play animation" : "Pause animation");
+  }
+  setPaused(reducedMotion.matches);
+  reducedMotion.addEventListener("change", event => setPaused(event.matches));
+  button.addEventListener("click", () => setPaused(poster.media !== "all"));
+  button.hidden = false;
+}
+
+function setupScreenshotViewer() {
+  const viewer = document.querySelector(".shot-viewer");
+  if (!viewer?.showModal) return;
+  const canvas = viewer.querySelector(".shot-canvas");
+  const preview = canvas.querySelector("img");
+  const zoom = viewer.querySelector("[data-zoom]");
+  new ResizeObserver(() => {
+    zoom.hidden = !canvas.classList.contains("actual-size") && preview.clientWidth >= preview.naturalWidth;
+  }).observe(preview);
+  function setZoom(actual) {
+    canvas.classList.toggle("actual-size", actual);
+    zoom.textContent = actual ? "Fit to screen" : "Actual size";
+    canvas.scrollTo(0, 0);
+  }
+  zoom.addEventListener("click", () => setZoom(!canvas.classList.contains("actual-size")));
+  viewer.addEventListener("click", event => {
+    if (event.target === viewer) viewer.close();
+  });
+  for (const figure of document.querySelectorAll(".setup-shot")) {
+    const image = figure.querySelector("img");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Enlarge";
+    button.setAttribute("aria-label", "Enlarge screenshot. " + image.alt);
+    button.setAttribute("aria-haspopup", "dialog");
+    button.addEventListener("click", () => {
+      preview.src = image.src;
+      preview.alt = image.alt;
+      setZoom(false);
+      viewer.showModal();
+    });
+    figure.querySelector("figcaption").append(button);
+  }
+}
+
 function addCopyButtons() {
   const languages = { sh: "Shell", bat: "Command Prompt", sshconfig: "SSH config", text: "Output",
     python: "Python", c: "C", cpp: "C++", xml: "XML" };
@@ -173,8 +315,10 @@ function addCopyButtons() {
     wrapper.className = "code-block";
     toolbar.className = "code-toolbar";
     label.className = "code-language";
-    label.textContent = source ?? languageLabel;
+    label.textContent = languageLabel;
     if (source) {
+      const kind = language === "text" ? "Source" : languageLabel + " source";
+      label.textContent = kind + " · " + source;
       label.href = code.dataset.sourceUrl;
       label.title = source;
     }
@@ -269,14 +413,62 @@ function updatePwm() {
 }
 slider.addEventListener("input", updatePwm);
 
+function setupMenderDemo() {
+  const demo = document.querySelector("#ota-demo");
+  const signer = demo.querySelector("#ota-signer");
+  const install = demo.querySelector("#ota-install");
+  const commit = demo.querySelector("#ota-commit");
+  const rollback = demo.querySelector("#ota-rollback");
+  // Only a pending update has different on-disk and committed values.
+  function display(state, message) {
+    const activeCount = state === "baseline" ? 3 : 5;
+    const committedCount = state === "committed" ? 5 : 3;
+    demo.querySelector("#ota-release").textContent = "pidog-wag-" + committedCount;
+    demo.querySelector("#ota-file").textContent = String(activeCount);
+    demo.querySelector("#ota-wags").textContent = "wags=" + activeCount;
+    // Each 50-unit segment is a 300 ms hold. Center before and after the wag loop.
+    demo.querySelector("#ota-trace").setAttribute("d",
+      "M0 33h50" + "V57h50V9h50".repeat(activeCount) + "V33H600");
+    signer.disabled = install.disabled = state !== "baseline";
+    rollback.disabled = commit.disabled = state !== "pending";
+    demo.querySelector("#ota-status").textContent = message;
+  }
+  function reset() {
+    signer.value = "unsigned";
+    display("baseline", "Three wags are committed. Choose a signature and try the update.");
+  }
+  install.addEventListener("click", () => {
+    if (signer.value === "trusted") {
+      display("pending", "Pending. The next run uses five wags while the committed release still says three.");
+    } else {
+      display("baseline", signer.value === "unsigned" ?
+        "Rejected. The signature is missing. Three wags remain active." :
+        "Rejected. The signature does not match the enrolled key. Three wags remain active.");
+    }
+  });
+  rollback.addEventListener("click", () => {
+    display("baseline", "Rolled back. The previous file is active again and PiDog will wag three times.");
+  });
+  commit.addEventListener("click", () => {
+    display("committed", "Five wags are committed. Returning to three now requires another deployment.");
+  });
+  demo.querySelector("#ota-reset").addEventListener("click", reset);
+  reset();
+  demo.hidden = false;
+}
+
 const requested = currentFragment();
 const initialIndex = lessonIndex(requested || (typeof saved.active === "string" ? saved.active : ""));
 document.body.classList.add("is-enhanced");
 document.querySelector(".pager").hidden = false;
 mobileToggle.hidden = false;
+setupOverviewMotion();
+setupScreenshotViewer();
+setupWalkthroughs();
 addCopyButtons();
 addPlatformTabs();
 updatePwm();
+setupMenderDemo();
 const start = Math.max(0, initialIndex);
 showLesson(start);
 if (requested && requested !== lessons[start].id) {

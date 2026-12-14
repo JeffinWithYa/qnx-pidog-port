@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1600 900" role="img" aria-labelledby="title description">
+  <title id="title">I²C access on QNX and Linux</title>
+  <desc id="description">On QNX, the PiDog controller and I²C resource manager are separate user-space processes. The microkernel carries requests and replies between them. The resource manager accesses the Pi I²C controller. On Linux, a user-space application enters the kernel through ioctl. The i2c-dev interface passes the transfer to an in-kernel adapter driver. Either path sends I²C bytes from the Pi to the Robot HAT.</desc>
+  <defs>
+    <marker id="cyan-arrow" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto-start-reverse" markerUnits="strokeWidth">
+      <path d="M0 0 8 4 0 8Z" fill="#68e1d2"/>
+    </marker>
+    <marker id="amber-arrow" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto" markerUnits="strokeWidth">
+      <path d="M0 0 8 4 0 8Z" fill="#ffc67d"/>
+    </marker>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #f4f7fc; }
+      .title { font-size: 56px; font-weight: 700; }
+      .heading { font-size: 37px; font-weight: 700; }
+      .layer { font-size: 20px; font-weight: 700; letter-spacing: 2px; fill: #b7c7da; }
+      .name { font-size: 29px; font-weight: 700; }
+      .body { font-size: 24px; fill: #c6d4e4; }
+      .note { font-size: 23px; fill: #c6d4e4; }
+      .code { font-family: Consolas, monospace; font-size: 24px; }
+      .cyan { fill: #68e1d2; }
+      .amber { fill: #ffc67d; }
+      .qnx-line { fill: none; stroke: #68e1d2; stroke-width: 3.5; marker-end: url(#cyan-arrow); }
+      .linux-line { fill: none; stroke: #ffc67d; stroke-width: 3.5; marker-end: url(#amber-arrow); }
+      .boundary { stroke: #60748a; stroke-width: 2; stroke-dasharray: 7 8; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="900" fill="#0a1422"/>
+  <text class="title" x="64" y="98">I²C access on QNX and Linux</text>
+  <text class="body" x="66" y="137">PiDog controller to Robot HAT</text>
+
+  <rect x="64" y="172" width="720" height="646" rx="22" fill="#101e30" stroke="#334a60" stroke-width="2"/>
+  <rect x="816" y="172" width="720" height="646" rx="22" fill="#101e30" stroke="#334a60" stroke-width="2"/>
+  <text class="heading cyan" x="92" y="228">QNX 8</text>
+  <text class="heading amber" x="844" y="228">Linux</text>
+  <text class="layer" x="92" y="270">USER SPACE</text>
+  <text class="layer" x="844" y="270">USER SPACE</text>
+
+  <rect x="92" y="290" width="278" height="120" rx="12" fill="#163242" stroke="#58b9b1" stroke-width="2"/>
+  <rect x="422" y="290" width="330" height="120" rx="12" fill="#163242" stroke="#58b9b1" stroke-width="2"/>
+  <text class="name" x="112" y="328">PiDog controller</text>
+  <text class="body" x="112" y="360">C++ process</text>
+  <text class="code cyan" x="112" y="393">devctl(fd, …)</text>
+  <text class="name" x="442" y="328">I²C resource manager</text>
+  <text class="body" x="442" y="360">Separate user process</text>
+  <text class="code cyan" x="442" y="393">Publishes /dev/i2c1</text>
+
+  <rect x="977" y="290" width="397" height="120" rx="12" fill="#302a2c" stroke="#b98d5b" stroke-width="2"/>
+  <text class="name" x="1000" y="334">Linux application</text>
+  <text class="code amber" x="1000" y="381">open("/dev/i2c-N")</text>
+
+  <path class="boundary" d="M92 485H752 M844 485H1508"/>
+  <text class="layer" x="92" y="522">KERNEL SPACE</text>
+  <text class="layer" x="844" y="522">KERNEL SPACE</text>
+
+  <rect x="128" y="552" width="523" height="102" rx="12" fill="#183044" stroke="#3b7584" stroke-width="2"/>
+  <text class="name" x="390" y="595" text-anchor="middle">QNX microkernel</text>
+  <text class="body" x="390" y="629" text-anchor="middle">Thread scheduling and message delivery</text>
+
+  <path class="qnx-line" d="M278 420V542" marker-start="url(#cyan-arrow)"/>
+  <path class="qnx-line" d="M585 420V542" marker-start="url(#cyan-arrow)"/>
+  <text class="note cyan" x="404" y="464" text-anchor="middle">Request and reply</text>
+
+  <rect x="844" y="552" width="282" height="102" rx="12" fill="#302a2c" stroke="#b98d5b" stroke-width="2"/>
+  <rect x="1180" y="552" width="328" height="102" rx="12" fill="#302a2c" stroke="#b98d5b" stroke-width="2"/>
+  <text class="name" x="864" y="595">i2c-dev</text>
+  <text class="body" x="864" y="629">Kernel device interface</text>
+  <text class="name" x="1200" y="595">I²C adapter driver</text>
+  <text class="body" x="1200" y="629">Runs in kernel space</text>
+  <path class="linux-line" d="M1038 410V542"/>
+  <text class="code amber" x="1058" y="464">ioctl()</text>
+  <path class="linux-line" d="M1135 604H1170"/>
+
+  <path class="qnx-line" d="M707 410V690H437V723"/>
+  <path class="linux-line" d="M1344 664V690H1187V723"/>
+
+  <rect x="92" y="733" width="660" height="61" rx="10" fill="#1b2b3b" stroke="#53677c" stroke-width="2"/>
+  <rect x="844" y="733" width="664" height="61" rx="10" fill="#1b2b3b" stroke="#53677c" stroke-width="2"/>
+  <text class="layer" x="112" y="771">HARDWARE</text>
+  <text class="name" x="291" y="773">Pi I²C controller → Robot HAT</text>
+  <text class="layer" x="864" y="771">HARDWARE</text>
+  <text class="name" x="1043" y="773">Pi I²C controller → Robot HAT</text>
+
+  <text class="note" x="800" y="863" text-anchor="middle">Either path can send the same I²C bytes on the wire.</text>
+</svg>

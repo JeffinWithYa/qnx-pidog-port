@@ -1,0 +1,56 @@
+/* Standalone orchard replay. Let the lesson width drive the compact layout. */
+#patrol-demo { container-type: inline-size; margin: 1rem 0 1.4rem; overflow: hidden; border: 1px solid var(--line); border-radius: .8rem; background: #f5f9f6; line-height: 1.4; }
+#patrol-demo header, .patrol-bar { display: flex; align-items: center; gap: .6rem; padding: .8rem 1rem; background: #16362f; color: white; }
+#patrol-demo header { justify-content: space-between; }
+#patrol-demo h4 { color: white; margin: 0; font-size: 1.15rem; }
+#patrol-demo header span { font-size: .81rem; color: var(--mint); font-weight: 650; }
+.patrol-scene { display: block; width: 100%; height: auto; }
+.patrol-scene text { fill: #142f29; text-anchor: middle; font: 750 19px var(--sans); paint-order: stroke; stroke: #e8efb0; stroke-width: 4; stroke-linejoin: round; }
+.patrol-bar button { font-size: .92rem; padding: .55rem .85rem; background: transparent; border: 1px solid #82ab9a; border-radius: .45rem; color: white; font-weight: 680; min-height: 2.6rem; }
+.patrol-bar button:hover { background: #335446; }
+.patrol-bar #patrol-play { color: #143429; background: var(--mint); border-color: var(--mint); min-width: 5.9rem; }
+.patrol-bar #patrol-play:hover { background: #d8ffab; }
+.patrol-bar :focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
+.patrol-bar progress { width: auto; flex: 1 1 5rem; min-width: 0; margin: 0 .55rem; background: #46655a; }
+.patrol-bar progress::-webkit-progress-bar { background: #46655a; }
+.patrol-bar progress::-webkit-progress-value { background: var(--mint); }
+.patrol-bar progress::-moz-progress-bar { background: var(--mint); }
+.patrol-bar label { display: flex; align-items: center; gap: .45rem; font-size: .89rem; cursor: pointer; }
+.patrol-bar input { margin: 0; width: 1.06rem; height: 1.06rem; accent-color: var(--mint); }
+#patrol-status { padding: .9rem 1rem; background: white; font-size: .96rem; }
+#patrol-status strong { color: var(--green); margin-right: .55rem; }
+#patrol-demo[data-stage="hold"] #patrol-status strong { color: #a54214; }
+#patrol-demo .patrol-readings { display: grid; grid-template-columns: 1fr 1.8fr 1fr; margin: 0; background: white; border-block: 1px solid var(--line); }
+.patrol-readings div { padding: .76rem 1rem; }
+.patrol-readings div + div { border-left: 1px solid var(--line); }
+.patrol-readings dt { color: var(--muted); font-size: .83rem; }
+.patrol-readings dd { margin: .2rem 0 0; color: var(--forest); font: 700 .96rem/1.5 var(--mono); }
+.patrol-readings dd small { display: block; font: 500 .84rem/1.4 var(--sans); }
+.patrol-settings { display: grid; align-items: center; gap: 1.25rem; grid-template-columns: minmax(10rem, 32%) 1fr; padding: .85rem 1rem 1rem; }
+.patrol-settings label { font-size: .91rem; color: var(--forest); font-weight: 650; }
+.patrol-settings select, .patrol-settings input { display: block; height: 2.3rem; font: inherit; color: inherit; margin: .35rem 0 0; width: 100%; accent-color: var(--green); }
+.patrol-settings select { padding: .35rem; border-radius: .4rem; background: white; border: 1px solid #87a796; }
+.patrol-settings output { float: right; font-family: var(--mono); }
+@container (max-width: 34rem) {
+  #patrol-demo header, .patrol-bar, .patrol-settings, #patrol-status { padding: .7rem; }
+  #patrol-demo h4 { font-size: 1rem; }
+  .patrol-scene text { font-size: 26px; }
+  .patrol-bar { flex-wrap: wrap; gap: .55rem; justify-content: space-between; }
+  .patrol-bar button { padding: .45rem .5rem; font-size: .86rem; }
+  .patrol-bar #patrol-play { min-width: 4.5rem; }
+  .patrol-bar label { margin-left: auto; font-size: .83rem; }
+  .patrol-bar progress { flex-basis: 100%; order: 1; margin: .2rem 0 0; }
+  .patrol-settings { grid-template-columns: 1fr; gap: .6rem; }
+  #patrol-demo .patrol-readings { grid-template-columns: 1fr 1fr; }
+  .patrol-readings div { padding: .5rem .7rem; }
+  .patrol-readings div:nth-child(2) { grid-column: 1/-1; grid-row: 2; border-left: 0; border-top: 1px solid var(--line); }
+}
+@media print { .patrol-bar, .patrol-settings { display: none; } }
+
+/* Keep live controls and setup instructions distinct from the browser replay. */
+.patrol-setup { margin: .7rem 0; padding: 0 1rem; border: 1px solid #bed5c7; border-radius: .55rem; }
+.patrol-setup > summary { padding: .85rem 0; color: var(--green); font-weight: 700; cursor: pointer; }
+.patrol-setup > summary:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+.patrol-setup[open] > summary { border-bottom: 1px solid var(--line); }
+.patrol-live { margin: 1rem 0; padding: .85rem 1rem; color: #572d0b; background: #fff4dd; border-left: .25rem solid #bf620f; border-radius: 0 .45rem .45rem 0; }
+.patrol-live > strong:first-child { display: block; margin-bottom: .15rem; }

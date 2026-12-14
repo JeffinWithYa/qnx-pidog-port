@@ -1,0 +1,32 @@
+<section id="ota-demo" class="ota-demo" aria-labelledby="ota-title" hidden>
+  <h4 id="ota-title">Try a five-wag release</h4>
+  <p>Browser simulation only. No connection to PiDog.</p>
+  <div class="ota-actions">
+    <label for="ota-signer">Signature</label>
+    <select id="ota-signer">
+      <option value="unsigned">Unsigned</option>
+      <option value="other">Different key</option>
+      <option value="trusted">Trusted release key</option>
+    </select>
+    <button class="button primary" id="ota-install" type="button">Install 5 wags</button>
+  </div>
+  <dl class="ota-results">
+    <div><dt>Committed release</dt><dd id="ota-release"></dd></div>
+    <div><dt>Active file</dt><dd id="ota-file"></dd></div>
+    <div><dt>Next C++ command</dt><dd id="ota-wags"></dd></div>
+  </dl>
+  <figure>
+    <figcaption>Tail angle over time · 300 ms per hold</figcaption>
+    <svg viewBox="0 0 600 66" aria-hidden="true" preserveAspectRatio="none">
+      <path d="M0 33H600" stroke="#8faca0" stroke-dasharray="4 4"/>
+      <path id="ota-trace" stroke="#b8f478" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke" fill="none"/>
+    </svg>
+    <div aria-hidden="true"><span>0 s</span><span>1.8 s</span><span>3.6 s</span></div>
+  </figure>
+  <p id="ota-status" role="status"></p>
+  <div class="ota-actions">
+    <button class="button primary" id="ota-rollback" type="button">Roll back</button>
+    <button class="button secondary" id="ota-commit" type="button">Commit</button>
+    <button class="button secondary" id="ota-reset" type="button">Reset demo</button>
+  </div>
+</section>

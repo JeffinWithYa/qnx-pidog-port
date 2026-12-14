@@ -3,10 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Program the SunFounder PiDog with C++ on QNX 8. Trace each peripheral, build a driver, run a local tool-calling agent and coordinate two robots over ROS 2.">
+  <meta name="description" content="Program PiDog with C++ on QNX 8. Build a driver, run a local agent, coordinate robots over ROS 2 and deliver signed OTA updates with Mender.">
   <meta name="theme-color" content="#172826">
   <title>PiDog QNX Codelab</title>
   <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="patrol.css">
+  <script src="patrol.js" defer></script>
   <script src="site.js" defer></script>
 </head>
 <body>
@@ -15,7 +17,7 @@
     <div class="topbar-inner">
       <a class="wordmark" href="#overview"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span> PiDog <span>Codelab</span></a>
       <span class="target-label">QNX 8.0 <span aria-hidden="true">/</span> Raspberry Pi 5</span>
-      <a class="source-link" href="https://github.com/JeffinWithYa/qnx-pidog-port">View source</a>
+      <a class="source-link" href="$repository">View source</a>
     </div>
   </header>
   <div class="workspace" id="workspace">
@@ -42,10 +44,27 @@
       <p class="sr-only" id="copy-result" role="status"></p>
     </main>
   </div>
+  <dialog class="film-viewer" aria-labelledby="film-heading">
+    <form method="dialog">
+      <strong id="film-heading"></strong>
+      <button type="submit" aria-label="Close video" autofocus>
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </form>
+    <div class="film-screen"></div>
+    <p class="film-note"></p>
+  </dialog>
+  <dialog class="shot-viewer" aria-label="Enlarged screenshot">
+    <form method="dialog">
+      <button class="button secondary" type="button" data-zoom>Actual size</button>
+      <button class="button primary" autofocus>Close</button>
+    </form>
+    <div class="shot-canvas"><img alt=""></div>
+  </dialog>
   <footer class="site-footer">
     <span>PiDog QNX port</span>
     <a href="pidog-lab-sources.zip" download>Download lab sources</a>
-    <a href="source/docs/compatibility.md">Hardware compatibility</a>
+    <a href="${github_source}docs/compatibility.md">Hardware compatibility</a>
   </footer>
 </body>
 </html>

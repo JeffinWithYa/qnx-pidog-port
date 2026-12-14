@@ -1,0 +1,167 @@
+<section id="patrol-demo" aria-labelledby="patrol-title" data-stage="ready" data-running="false">
+  <header>
+    <h4 id="patrol-title">Orchard patrol</h4>
+    <span>Browser simulation</span>
+  </header>
+  <svg class="patrol-scene" viewBox="0 0 840 290" role="img" aria-labelledby="patrol-scene-title">
+    <title id="patrol-scene-title">PiCar follows an orchard path. At the checkpoint it asks PiDog to inspect a wooden deer.</title>
+    <defs>
+      <linearGradient id="patrol-sky" x2="0" y2="1">
+        <stop stop-color="#addfdc"/><stop offset="1" stop-color="#fff0bb"/>
+      </linearGradient>
+      <linearGradient id="patrol-field" x2="0" y2="1">
+        <stop stop-color="#91bd6c"/><stop offset="1" stop-color="#cee997"/>
+      </linearGradient>
+      <linearGradient id="patrol-leaf" x2=".45" y2="1">
+        <stop stop-color="#559a60"/><stop offset="1" stop-color="#215a47"/>
+      </linearGradient>
+      <g id="patrol-tree">
+        <path d="M-6 0l1-24-13-18 4-5L0-35l13-16 6 4L6-23 8 0" fill="#755136"/>
+        <path fill="url(#patrol-leaf)" d="M-17-33C-58-28-57-72-35-79c-2-41 60-47 64-9 32 0 32 58-3 52-12 13-34 12-43 3Z"/>
+        <path fill="#85c66c" d="M-42-70q4-8 14-12 3-25 37-23-35-17-44 26Z"/>
+        <path fill="none" stroke="#ffae57" stroke-width="9" stroke-linecap="round" d="M-26-57h0M-6-82h0M22-68h0M2-48h0"/>
+        <path fill="none" stroke="#ffdd7a" stroke-width="3" stroke-linecap="round" d="M-28-59h0M-8-84h0M20-70h0M0-50h0"/>
+      </g>
+      <g id="patrol-wheel">
+        <circle r="21" fill="#1c3136" stroke="#102329" stroke-width="3"/>
+        <circle r="17.5" fill="none" stroke="#52636a" stroke-width="4" stroke-dasharray="3 4"/>
+        <circle r="12" fill="#fcb647"/><path d="M-10 0H10M0-10V10" stroke="#c37532" stroke-width="4"/>
+        <circle r="5" fill="#e4ede9" stroke="#36464e" stroke-width="3"/>
+      </g>
+      <g id="patrol-leg" stroke-linecap="round">
+        <path stroke="#132f36" stroke-width="13" fill="none" d="M0 0 13 21 0 45"/>
+        <path stroke="#aabfc0" stroke-width="5" fill="none" d="M0 0 13 21 0 45"/>
+        <circle cx="13" cy="21" r="5" fill="#f4ab45" stroke="#243e43" stroke-width="2"/>
+        <path stroke="#162b34" stroke-width="10" d="M-2 45H5"/>
+      </g>
+    </defs>
+
+    <!-- Two paths put the patrol and investigation on separate tracks. -->
+    <rect width="840" height="136" fill="url(#patrol-sky)"/>
+    <circle cx="581" cy="49" r="39" fill="#fff6bd"/>
+    <path fill="#fff" opacity=".63" d="M110 35q3-12 18-11 9-21 32-5 22-5 29 16Zm312 15q3-9 16-9 10-15 25-5 21 0 22 14Z"/>
+    <path fill="#94c5a4" d="M0 107Q85 40 167 75Q242 24 354 75Q440 18 559 79Q699 21 840 71V132H0Z"/>
+    <path fill="#70a37a" d="M0 96Q122 67 226 87T461 85T633 77T840 71V135H0Z"/>
+    <rect y="112" width="840" height="178" fill="url(#patrol-field)"/>
+    <path fill="#77a85d" d="M0 161Q237 99 435 126T840 118v31Q638 168 431 138T0 188Z"/>
+    <path fill="none" stroke="#f1d89c" stroke-width="45" d="M-40 163Q180 136 285 153T548 155T887 148"/>
+    <path fill="none" stroke="#fcf0bf" stroke-width="4" stroke-dasharray="18 14" d="M-40 163Q180 136 285 153T548 155T887 148"/>
+    <g opacity=".65">
+      <use href="#patrol-tree" transform="translate(100 115) scale(.54)"/>
+      <use href="#patrol-tree" transform="translate(343 115) scale(.45)"/>
+      <use href="#patrol-tree" transform="translate(409 112) scale(.54)"/>
+      <use href="#patrol-tree" transform="translate(526 116) scale(.44)"/>
+      <use href="#patrol-tree" transform="translate(657 109) scale(.48)"/>
+    </g>
+    <use href="#patrol-tree" transform="translate(17 133) scale(1.28)"/>
+    <use href="#patrol-tree" transform="translate(283 126) scale(.94)"/>
+    <use href="#patrol-tree" transform="translate(484 131) scale(.91)"/>
+    <use href="#patrol-tree" transform="translate(809 130) scale(1.31)"/>
+    <path d="M-52 267Q207 215 420 222T887 225" stroke="#b9b773" fill="none" stroke-width="62"/>
+    <path d="M-52 268Q207 216 420 223T887 226" stroke="#ffe2ab" fill="none" stroke-width="57"/>
+    <path d="M22 239l-8-14m8 14 5-20m-5 20 15-10M760 273l-7-8m8 8 4-13m47 9 9-12M520 277l-7-8m8 8 4-13M573 188l4-12m-4 12-9-10M341 198l-6-9m6 9 5-12M64 209l4-10" fill="none" stroke="#72a960" stroke-width="4" stroke-linecap="round"/>
+
+    <!-- PiCar with a camera mast, forward sonar and turning wheels. -->
+    <g id="patrol-car" transform="translate(76 162)">
+      <ellipse cy="-3" rx="76" ry="9" fill="#654428" opacity=".24"/>
+      <path d="M-69-19v-20h22v-12h81l13 12h22v20Z" stroke="#14313a" stroke-width="4" fill="#ebeff0"/>
+      <rect x="-62" y="-38" width="120" height="13" rx="4" fill="#266870"/>
+      <path d="M-32-50v-9h40v9m19 0v-20m-51 15-1-23" fill="none" stroke="#1a3337" stroke-width="6"/>
+      <circle cx="-25" cy="-78" r="5" fill="#89f3c3" stroke="#1b4444" stroke-width="3"/>
+      <rect x="11" y="-88" width="38" height="26" rx="6" fill="#17373e" stroke="#eff5eb" stroke-width="3"/>
+      <circle cx="37" cy="-75" r="8" fill="#74daca"/><circle cx="39" cy="-75" r="5" fill="#1d3b4b"/>
+      <rect x="52" y="-48" width="21" height="13" rx="5" fill="#d6e3df" stroke="#23363f" stroke-width="3"/>
+      <path d="M-14-32H12" stroke="#99ffe1" stroke-width="4" stroke-dasharray="5 3"/>
+      <use href="#patrol-wheel" x="-43" y="-22"/><use href="#patrol-wheel" x="42" y="-22"/>
+      <text y="28">PiCar</text>
+    </g>
+
+    <!-- Wooden target and the camera's verification brackets. -->
+    <g id="patrol-deer" transform="translate(751 233)">
+      <ellipse cy="-2" rx="58" ry="9" fill="#804a27" opacity=".23"/>
+      <g fill="#9e542f" stroke="#622f22" stroke-width="3" stroke-linejoin="round">
+        <path d="M-19-51 -19-8 -28-3 -12-3 -5-46M19-42 37-7 31-3 48-3 36-54"/>
+        <path d="M-20-48 -23-81 -33-94 -58-90 -57-80 -37-77 -31-49 -29-36 -39-6 -44-3 -29-3 -14-34 13-36 20-9 14-3 29-3 32-34 43-50 53-63 39-60 32-64 0-64Z" fill="#cf8148"/>
+        <path d="M-29-85 -13-100q1 15-13 20" fill="#e4a75f"/>
+        <path d="M-35-91q-2-23 10-40m-8 23-13-12m13 8 13-7 5-10m-25 35-18-12 1-19m-1 14-10-8" fill="none" stroke="#734227" stroke-width="5" stroke-linecap="round"/>
+      </g>
+      <circle cx="-41" cy="-86" r="2.6" fill="#2e2624"/><circle cx="-57" cy="-86" r="4.5" fill="#352e2a"/>
+      <path d="M-15-48q18-16 42-5M-15-42q14-8 25-5t20-2M-31-74l4 13" fill="none" stroke="#aa6234" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="19" cy="-49" r="4" fill="#a05934"/>
+      <text y="36">Deer</text>
+    </g>
+    <path id="patrol-check" d="M666 120V98H688M795 98H818V120M818 219V241H795M688 241H666V219" fill="none" stroke="#173e38" stroke-width="5" opacity="0"/>
+
+    <g id="patrol-dog" transform="translate(310 230)">
+      <ellipse cy="-1" rx="70" ry="9" fill="#774925" opacity=".23"/>
+      <g fill="none" stroke="#194553" stroke-width="5" stroke-linecap="round" id="patrol-echo" opacity="0">
+        <path d="M106-72q11 13 0 26m14-39q23 26 0 52m16-64q34 38 0 76"/>
+      </g>
+      <g opacity=".79">
+        <use class="patrol-hip" href="#patrol-leg" transform="translate(-46 -46)"/>
+        <use class="patrol-hip" href="#patrol-leg" transform="translate(19 -46)"/>
+      </g>
+      <g id="patrol-body">
+        <path id="patrol-tail" d="M-48-51Q-72-42-78-74" fill="none" stroke="#183438" stroke-linecap="round" stroke-width="9"/>
+        <path d="M-53-35V-62L-43-71H19L32-61H46V-34Z" fill="#e3ede8" stroke="#132e35" stroke-width="4" stroke-linejoin="round"/>
+        <path d="M-35-67H4v-8h-39zm7 11H11v13h-39z" fill="#235857"/>
+        <path d="M-21-50H7" stroke="#7bf9bd" stroke-width="5" stroke-dasharray="5 3"/>
+      </g>
+      <use class="patrol-hip" href="#patrol-leg" transform="translate(-32 -46)"/>
+      <use class="patrol-hip" href="#patrol-leg" transform="translate(34 -46)"/>
+      <g id="patrol-head" stroke="#102e39" stroke-width="4" stroke-linejoin="round">
+        <path d="M35-51 49-76" stroke-width="16"/>
+        <path d="M38-95 33-119 56-102 68-116 72-94" fill="#334a57"/>
+        <path d="M41-104H73L89-91V-66L76-55H46L33-66V-91Z" fill="#edecea"/>
+        <rect x="40" y="-94" width="51" height="27" rx="11" fill="#1b3c46"/>
+        <g fill="#99ecdb"><circle cx="54" cy="-81" r="10"/><circle cx="78" cy="-81" r="10"/></g>
+        <g fill="#17343c" stroke="none"><circle cx="56" cy="-81" r="5"/><circle cx="80" cy="-81" r="5"/></g>
+        <path d="M67-60H91V-51H71Z" fill="#96b5ae"/>
+        <path d="M56-105v-6h12v6" fill="#e68e41"/>
+        <g id="patrol-howling" stroke="#fff" stroke-linecap="round" fill="none" stroke-width="6" opacity="0">
+          <path d="M108-90q10 12 0 24m12-34q19 22 0 44m12-55q27 33 0 66"/>
+        </g>
+      </g>
+      <g id="patrol-joints" fill="#ffc05c" stroke="#1d3540" stroke-width="4">
+        <circle id="patrol-rear" cx="-32" cy="-46" r="10"/><circle cx="34" cy="-46" r="10"/>
+      </g>
+      <text y="39">PiDog</text>
+    </g>
+
+    <g id="patrol-ruler" stroke="#16433d" stroke-width="2.5" opacity="0">
+      <path id="patrol-line" fill="none"/>
+      <path id="patrol-ticks" stroke-dasharray="2 12" stroke-width="9"/>
+    </g>
+    <g id="patrol-message" opacity="0">
+      <path id="patrol-route" fill="none" stroke="#1b4b54" stroke-width="4" stroke-dasharray="6 7"/>
+      <circle id="patrol-packet" r="11" fill="#c1ff93" stroke="#133537" stroke-width="4"/>
+    </g>
+  </svg>
+  <div class="patrol-bar">
+    <button type="button" id="patrol-play">Play</button>
+    <button type="button" id="patrol-restart">Restart</button>
+    <progress id="patrol-progress" aria-label="Replay progress" max="1" value="0"></progress>
+    <label><input type="checkbox" id="patrol-sound"> Howl audio</label>
+  </div>
+  <div id="patrol-status" role="status" aria-atomic="true">
+    <strong>Ready</strong>
+    <span>Start the patrol to see how the robots work together.</span>
+  </div>
+  <dl class="patrol-readings">
+    <div><dt>Sonar reading</dt><dd id="patrol-reading">—</dd></div>
+    <div><dt>Planned travel</dt><dd id="patrol-plan">—</dd></div>
+    <div><dt>Predicted gap</dt><dd id="patrol-gap">—</dd></div>
+  </dl>
+  <div class="patrol-settings">
+    <label>Scenario
+      <select id="patrol-scenario">
+        <option value="deer">Deer in view</option>
+        <option value="no-echo">No echo</option>
+        <option value="missing-deer">Deer missing</option>
+      </select>
+    </label>
+    <label for="patrol-distance">Seated echo <output id="patrol-cm" for="patrol-distance">135 cm</output>
+      <input type="range" min="10" max="300" value="135" step="1" id="patrol-distance">
+    </label>
+  </div>
+</section>

@@ -21,7 +21,7 @@ jobs:
         run: |
           source "${PIDOG_QNX_ENV:-$HOME/qnx800/qnxsdp-env.sh}"
           make
-          python3 lab/driver/build.py --qnx
+          make imu-driver
           q++ -Vgcc_ntoaarch64le -D_QNX_SOURCE -std=c++17 -Wall -Wextra -Werror lab/missions/survey.cpp -o build/pidog-survey
           q++ -Vgcc_ntoaarch64le -std=c++17 -Wall -Wextra -Werror lab/pidog_chime.cpp -o build/pidog-chime
           test -s build/libpidog-qnx.so

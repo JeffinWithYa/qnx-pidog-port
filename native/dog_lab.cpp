@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: MIT
 #include "dog_lab.hpp"
+#include "dog_motion.hpp"
+#include "dog_devices.hpp"
+
+#include <thread>
 
 #include <cmath>
 #include <csignal>
@@ -12,14 +16,11 @@
 
 namespace {
 using namespace std::chrono_literals;
-using dog::Action;
 using dog::Board;
+using dog::signed_axis;
 
-int signed_axis(const dog::ImuPacket& packet, unsigned axis)
-{
-    int word = packet.at(2 * axis) | (packet.at(2 * axis + 1) << 8);
-    return word >= 0x8000 ? word - 0x10000 : word;
-}
+volatile std::sig_atomic_t interrupted = 0;
+void request_stop(int) { interrupted = 1; }
 
 void battery(Board& board)
 {
@@ -62,29 +63,100 @@ void ears(Board& board)
 
 void pwm()
 {
-    constexpr int channel = 9; // tail, timer group 2
-    constexpr int period = 4095;
-    std::cout << "timer_period=0x0fff prescaler=0x015f\n";
+    constexpr unsigned channel = dog::channels.back(); // tail, timer group 2
+    std::cout << "timer_period=0x" << std::hex << std::setfill('0') << std::setw(4) << dog::period
+              << " prescaler=0x" << std::setw(4) << dog::prescaler << std::dec << '\n';
     for (int angle : {-45, 0, 45}) {
-        const double pulse_us = 500.0 + (angle + 90) * 2000.0 / 180;
-        const int ticks = static_cast<int>(pulse_us * period / 20000.0);
+        const int ticks = dog::pulse_ticks(angle);
         std::cout << "angle=" << angle << " ticks=" << ticks << " wire=" << std::hex
                   << (0x20 + channel) << ' ' << std::setfill('0') << std::setw(2)
                   << (ticks >> 8) << ' ' << std::setw(2) << (ticks & 255) << std::dec << '\n';
     }
 }
 
-void lights()
+void lights(Board& board, bool hardware, bool magenta)
 {
-    // Eleven dim cyan pixels, two vacant matrix columns at the start of each plane.
-    constexpr std::array<unsigned, 3> cyan{0, 32, 32};
+    constexpr dog::Color cyan{0, 96, 96};
+    const dog::Color color = magenta ? dog::Color{96, 0, 96} : cyan;
     std::cout << "address=0x74 page=0x00\n";
-    for (unsigned plane = 0; plane < cyan.size(); ++plane) {
-        std::cout << "wire=" << std::hex << (0x20 + 0x10 * plane) << " 00 00";
-        for (unsigned led = 0; led < 11; ++led) {
-            std::cout << ' ' << std::setfill('0') << std::setw(2) << cyan[plane];
-        }
+    for (unsigned plane = 0; plane < color.size(); ++plane) {
+        const auto packet = dog::led_plane(color, plane);
+        std::cout << "wire=" << std::hex;
+        for (unsigned i = 0; i < packet.size(); ++i)
+            std::cout << (i ? " " : "") << std::setfill('0') << std::setw(2) << unsigned(packet[i]);
         std::cout << std::dec << '\n';
+    }
+    if (!hardware) {
+        std::cout << "Preview only. To light the chest, run ./pidog-native --hardware lights "
+                  << (magenta ? "magenta" : "cyan") << '\n';
+        return;
+    }
+#ifdef SIGHUP
+    std::signal(SIGHUP, request_stop); // Clear the LEDs if the SSH session closes.
+#endif
+    try {
+        dog::initialize_lights(board);
+        std::cout << "Showing " << (magenta ? "steady magenta" : "pulsing cyan")
+                  << " for 8 seconds. Ctrl+C clears the LEDs." << std::endl;
+        const auto start = dog::Clock::now();
+        for (int frame = 0; frame < 160 && !interrupted; ++frame) {
+            if (frame == 0) {
+                dog::show_color(board, color);
+            } else if (!magenta) {
+                const double scale = (1 + std::cos(frame * 3.141592653589793 / 20)) / 2;
+                const auto level = static_cast<std::uint8_t>(cyan[1] * scale);
+                dog::show_color(board, {0, level, level});
+            }
+            std::this_thread::sleep_until(start + (frame + 1) * 50ms);
+        }
+    } catch (...) {
+        try { dog::show_color(board, {}); } catch (...) {}
+        throw;
+    }
+    dog::show_color(board, {});
+}
+
+void touch(Board& board, bool gestures)
+{
+    char previous = 'N';
+    dog::Clock::time_point last{};
+    for (int sample = 0; sample < (gestures ? 80 : 4) && !interrupted; ++sample) {
+        const auto pads = board.touch();
+        std::cout << "rear=" << pads.rear << " front=" << pads.front;
+        if (gestures) {
+            const auto now = dog::Clock::now();
+            const char pad = pads.rear ? 'L' : pads.front ? 'R' : 'N';
+            std::cout << " gesture=";
+            if (pad != 'N' && previous != 'N' && pad != previous && now - last <= 500ms)
+                std::cout << previous << 'S';
+            else std::cout << pad;
+            if (pad != 'N') { previous = pad; last = now; }
+        }
+        std::cout << std::endl;
+        board.pause(gestures ? 50ms : 250ms);
+    }
+}
+
+void doctor(Board& board)
+{
+    const auto address = board.hat_address();
+    std::uint8_t light{};
+    board.read_register(0x74, 0, &light, 1);
+    const auto pads = board.touch();
+    std::cout << "hat=0x" << std::hex << address << " rgb_register_0=0x" << unsigned(light)
+              << std::dec << " rear=" << pads.rear << " front=" << pads.front << '\n';
+    battery(board);
+    imu(board);
+}
+
+void preview_gait()
+{
+    std::cout << "frame,lf_hip,lf_knee,rf_hip,rf_knee,lh_hip,lh_knee,rh_hip,rh_knee\n";
+    unsigned index = 0;
+    for (const auto& frame : dog::forward_gait()) {
+        std::cout << index++ << std::fixed << std::setprecision(6);
+        for (double angle : frame) std::cout << ',' << angle;
+        std::cout << '\n';
     }
 }
 
@@ -92,7 +164,7 @@ bool await_touch(Board& board)
 {
     bool released = false;
     const auto end = dog::Clock::now() + 20s;
-    while (dog::Clock::now() < end) {
+    while (!interrupted && dog::Clock::now() < end) {
         const auto pads = board.touch();
         const bool pressed = pads.rear || pads.front;
         if (released && pressed) return true;
@@ -102,35 +174,56 @@ bool await_touch(Board& board)
     return false;
 }
 
-void step(Board& board, Action action, const char* name)
+void capstone(Board& board, const dog::Calibration& calibration, bool push_up_only)
 {
-    board.act(action);
-    std::cout << "completed=" << name << std::endl;
-}
-
-void capstone(Board& board)
-{
+    dog::Motion motion(board, calibration);
+    auto stopped = [] { return interrupted != 0; };
+    auto phase = [](const char* name) { std::cout << "stage=" << name << std::endl; };
+    if (push_up_only)
+        std::cout << dog::push_up_count << " push-ups, then settle. No walking." << std::endl;
     std::cout << "waiting for release and touch (20 s)" << std::endl;
-    if (!await_touch(board)) throw std::runtime_error("no fresh touch before deadline");
-    step(board, Action::push_up, "push_up");
-    for (int cycle = 0; cycle < 2; ++cycle) {
+    if (!await_touch(board)) {
+        if (interrupted) return;
+        throw std::runtime_error("no fresh touch before deadline");
+    }
+    phase("touch_received");
+    phase("initial_pose");
+    motion.begin(stopped);
+    if (interrupted) return;
+    auto rep_done = [](unsigned rep) {
+        std::cout << "rep=" << rep << '/' << dog::push_up_count << std::endl;
+    };
+    if (!motion.push_ups(stopped, phase, rep_done, !push_up_only)) return;
+    std::cout << "completed=push_up" << std::endl;
+    if (push_up_only) {
+        phase("settling");
+        motion.settle();
+        std::cout << "completed=settle" << std::endl;
+        return;
+    }
+    for (int cycle = 0; cycle < 2 && !interrupted; ++cycle) {
         const auto cm = board.range_cm();
         if (!cm || !std::isfinite(*cm) || *cm < 30.0) {
             std::cout << "hold: ";
             if (cm) std::cout << *cm << " cm\n";
             else std::cout << "no echo\n";
-            step(board, Action::settle, "settle");
+            motion.settle();
+            std::cout << "completed=settle" << std::endl;
             return;
         }
         std::cout << "clearance=" << *cm << " cm\n";
-        step(board, Action::forward, "forward");
+        for (unsigned frame = 0; frame < dog::gait_frames; ++frame) {
+            if (interrupted) return;
+            motion.forward_frame();
+        }
+        std::cout << "completed=forward" << std::endl;
     }
-    step(board, Action::look, "look");
-    step(board, Action::settle, "settle");
+    if (interrupted) return;
+    motion.look();
+    std::cout << "completed=look" << std::endl;
+    motion.settle();
+    std::cout << "completed=settle" << std::endl;
 }
-
-volatile std::sig_atomic_t interrupted = 0;
-void request_stop(int) { interrupted = 1; }
 
 std::int64_t monotonic_ns()
 {
@@ -146,11 +239,13 @@ std::int64_t monotonic_ns()
 #endif
 }
 
-int guarded_forward(Board& board)
+int guarded_forward(Board& board, const dog::Calibration& calibration, bool hardware)
 {
-    std::signal(SIGINT, request_stop);
-    std::signal(SIGTERM, request_stop);
-    board.act(Action::stand_ready); // Center the head-mounted sonar before taking a reading.
+    dog::Motion motion(board, calibration);
+    dog::initialize_imu(board);
+    motion.begin(); // Start lying down, with the head-mounted sonar centered.
+    const auto bias = calibration.bias ? *calibration.bias : dog::level_bias(board);
+    if (!interrupted) motion.stand();
     std::optional<dog::Clock::time_point> deadline;
     std::optional<double> cm;
     std::int64_t sample_ns = 0;
@@ -166,14 +261,17 @@ int guarded_forward(Board& board)
             if (deadline && dog::Clock::now() >= *deadline) { reason = "deadline"; break; }
             if (!cm || !std::isfinite(*cm) || *cm <= 0) { reason = "no_echo"; break; }
             if (*cm <= 30.0) { reason = "obstacle"; break; }
+            const auto result = dog::check_tilt(board.imu_sample(), bias);
+            if (result == dog::MotionResult::tilted) { reason = "tilt"; break; }
+            if (result == dog::MotionResult::imu_unavailable) { reason = "imu_unavailable"; break; }
             if (monotonic_ns() - sample_ns > 250'000'000) { reason = "stale_range"; break; }
             if (interrupted) break;
             const auto now = dog::Clock::now();
             if (!deadline) deadline = now + 30s;
             if (now + dog::frame_timeout >= *deadline) { reason = "deadline"; break; }
-            const auto result = board.act(Action::gait_frame);
-            if (result == dog::MotionResult::tilted) { reason = "tilt"; break; }
-            if (result == dog::MotionResult::imu_unavailable) { reason = "imu_unavailable"; break; }
+            motion.forward_frame();
+            if (!hardware) std::this_thread::sleep_for(60ms); // Pace the fault-injection demo.
+            if (dog::Clock::now() - now >= dog::frame_timeout) { reason = "frame_timeout"; break; }
             if (++frames == 1) {
                 std::cout << "event=moving sample_ns=" << sample_ns << " range_cm=" << *cm << std::endl;
             }
@@ -182,7 +280,7 @@ int guarded_forward(Board& board)
         reason = "io_error";
         std::cerr << "PiDog guard: " << error.what() << '\n';
     }
-    board.act(Action::settle); // The worker acknowledges only after settling and closing.
+    motion.settle();
     std::cout << "event=stopped reason=" << reason << " sample_ns=" << sample_ns;
     if (cm && std::isfinite(*cm) && *cm > 0) std::cout << " range_cm=" << *cm;
     std::cout << " frames=" << frames << std::endl;
@@ -204,17 +302,29 @@ int main(int argc, char** argv)
         if (scenario == "demo-obstacle") trace = dog::RangeTrace::demo_obstacle;
         else if (scenario == "blocked") trace = dog::RangeTrace::blocked;
         else if (scenario == "no-echo") trace = dog::RangeTrace::no_echo;
+        else if (scenario == "tilt") trace = dog::RangeTrace::tilt;
+        else if (scenario == "imu-failure") trace = dog::RangeTrace::imu_failure;
         else if (scenario != "clear") { std::cerr << "unknown range scenario\n"; return 2; }
         index += 2;
     }
-    const bool blocked = index < argc && std::string(argv[index]) == "--blocked";
-    if (blocked) ++index;
-    if (index != argc || (blocked && (hardware || command != "capstone")) ||
-        (hardware && (command == "pwm" || command == "lights"))) {
+    const std::string option = index < argc ? argv[index++] : "";
+    const bool blocked = command == "capstone" && !hardware && option == "--blocked";
+    const bool push_up_only = command == "capstone" && option == "--push-up-only";
+    if (index != argc || (hardware && (command == "pwm" || command == "gait" || command == "calibration")) ||
+        (hardware && command == "lights" && option.empty()) ||
+        !(option.empty() || blocked || push_up_only || (command == "touch" && option == "--gestures") ||
+          (command == "sonar" && option == "--i2c") || (command == "imu" && option == "--init") ||
+          (command == "lights" && (option == "cyan" || option == "magenta")))) {
         std::cerr << "unsupported option for this command\n";
         return 2;
     }
     try {
+        std::signal(SIGINT, request_stop);
+        std::signal(SIGTERM, request_stop);
+#ifdef SIGHUP
+        if (command == "capstone") std::signal(SIGHUP, request_stop);
+#endif
+        const unsigned wags = command == "wag" ? dog::load_wag_count() : 0;
         std::unique_ptr<Board> board;
         if (hardware) {
 #ifdef __QNXNTO__
@@ -226,27 +336,45 @@ int main(int argc, char** argv)
             board = dog::sim_board(blocked ? dog::RangeTrace::second_blocked : trace);
         }
         if (command == "battery") battery(*board);
-        else if (command == "imu") imu(*board);
-        else if (command == "ears") ears(*board);
+        else if (command == "doctor") doctor(*board);
+        else if (command == "imu") {
+            if (option == "--init") dog::initialize_imu(*board);
+            imu(*board);
+        } else if (command == "ears") ears(*board);
         else if (command == "pwm") pwm();
-        else if (command == "lights") lights();
-        else if (command == "capstone") capstone(*board);
-        else if (command == "guarded-forward") return guarded_forward(*board);
-        else if (command == "touch") {
-            for (int sample = 0; sample < 4; ++sample) {
-                const auto pads = board->touch();
-                std::cout << "rear=" << pads.rear << " front=" << pads.front << std::endl;
-                board->pause(250ms);
-            }
-        } else if (command == "sonar") {
-            const auto cm = board->range_cm();
+        else if (command == "wag") {
+            const double offset = dog::load_tail_offset();
+            std::cout << (hardware ? "hardware" : "simulated") << " tail=P9 offset=" << offset << std::endl;
+            dog::wag_tail(*board, offset, wags, [] { return interrupted != 0; });
+            if (interrupted) return 1;
+            std::cout << "wags=" << wags << " center_ticks=" << dog::pulse_ticks(offset) << '\n';
+        }
+        else if (command == "gait") preview_gait();
+        else if (command == "calibration") {
+            const auto calibration = dog::load_calibration();
+            for (unsigned i = 0; i < dog::channels.size(); ++i)
+                std::cout << "P" << dog::channels[i] << " offset=" << calibration.offsets[i] << '\n';
+        } else if (command == "lights") lights(*board, hardware, option == "magenta");
+        else if (command == "capstone" || command == "guarded-forward") {
+            const auto calibration = hardware ? dog::load_calibration() : dog::Calibration{};
+            if (command == "guarded-forward") return guarded_forward(*board, calibration, hardware);
+            capstone(*board, calibration, push_up_only);
+            if (interrupted) return 1;
+        } else if (command == "touch") touch(*board, option == "--gestures");
+        else if (command == "sonar") {
+            const auto cm = option == "--i2c" ? dog::i2c_range_cm(*board) : board->range_cm();
             if (cm) std::cout << *cm << " cm\n";
             else std::cout << "no echo\n";
         } else {
             std::cerr << "usage: pidog-native [--hardware] "
-                      << "touch|sonar|battery|imu|ears|pwm|lights|capstone [--blocked]\n"
+                      << "touch [--gestures]|sonar [--i2c]|battery|imu [--init]|ears|doctor\n"
+                      << "       pidog-native [--hardware] wag\n"
+                      << "       pidog-native [--hardware] lights cyan|magenta\n"
+                      << "       pidog-native pwm|gait|calibration|lights\n"
+                      << "       pidog-native capstone [--blocked|--push-up-only]\n"
+                      << "       pidog-native --hardware capstone [--push-up-only]\n"
                       << "       pidog-native [--hardware] guarded-forward\n"
-                      << "       pidog-native guarded-forward --scenario clear|demo-obstacle|blocked|no-echo\n";
+                      << "       pidog-native guarded-forward --scenario clear|demo-obstacle|blocked|no-echo|tilt|imu-failure\n";
             return 2;
         }
     } catch (const std::exception& error) {
