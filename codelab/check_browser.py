@@ -211,7 +211,10 @@ def check_desktop(browser, url):
         fault.locator("summary").click()
         expect(fault.locator("p")).to_contain_text("EMSGSIZE")
         for title in ("Feedback and timing", "Multi-robot collaboration over ROS 2"):
-            page.get_by_role("link", name=title, exact=True).click()
+            link = page.get_by_role("link", name=title, exact=True)
+            link.click()
+            # The previous lesson also has pre blocks until hashchange fires.
+            expect(link).to_have_attribute("aria-current", "step")
             expect(page.locator("[data-lesson]:visible pre").first).to_be_visible()
             if title == "Feedback and timing":
                 commands = page.locator("[data-lesson]:visible pre").all_text_contents()
@@ -390,6 +393,7 @@ def check_mobile(browser, url):
         expect(page.get_by_role("heading", name="Write a QNX resource manager for the SH3001 IMU")).to_be_visible()
         toggle.click()
         page.get_by_role("link", name="Multi-robot collaboration over ROS 2").click()
+        expect(page.locator("#patrol-demo")).to_be_visible()
         page.get_by_role("button", name="Next lesson").click()
         expect(page.get_by_role("heading", name="Stop PiDog after the agent crashes")).to_be_visible()
         page.get_by_role("button", name="Next lesson").click()
