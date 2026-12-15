@@ -521,6 +521,11 @@ Open <http://127.0.0.1:8767/> in your browser. The dashboard forwards PiDog’s 
 
 **Original demo boards** Use the [paused PiDog command in chapter 16](#16-multi-robot-collaboration-over-ros-2-step-7) and go to step 4. The original **Connect to PiDog** launcher disables tilt stops. For a camera check you can leave Qwen off.
 
+<figure class="setup-shot">
+<figcaption><span>The demo shows both robots connected. For this check, you only need <strong>PiDog</strong> on the right.</span></figcaption>
+<img src="../production/media/patrol-dashboard.png" width="1200" height="756" alt="PiDog + PiCar Patrol dashboard with PiCar’s feed on the left, PiDog’s on the right and Pause both robots in the upper right.">
+</figure>
+
 ### Step 2. Copy the shared code to a fresh PiDog installation
 
 **On the workstation** In a second terminal in `qnx-picar-port`, copy the shared Python code alongside the [PiDog mission bundle](#15-run-a-local-llm-on-pidog). Skip this transfer if PiDog already has `~/picar-qnx` from the PiCar codelab.
@@ -555,6 +560,11 @@ python3 -u -m lab.orchard_node pidog --start-paused --qwen-port 8087 \
 ### Step 4. Verify the camera feed and close the session
 
 **Checkpoint** Confirm **Paused** and **Live camera** on PiDog’s card and check the pattern or camera view. Leave the motion and demo buttons untouched. If PiDog stays **Disconnected**, run `ssh -o BatchMode=yes pidog-qnx pidin info` on your workstation and check the agent terminal.
+
+<figure class="setup-shot">
+<figcaption><span>PiDog’s camera shows PiCar among the trees. With <strong>--unit 1</strong>, expect a test pattern instead.</span></figcaption>
+<img src="../production/media/patrol-pidog-camera.png" width="578" height="410" alt="PiDog’s card shows Paused next to Connect to PiDog and Live camera in the lower left of the feed.">
+</figure>
 
 <details>
 <summary>Optional · Start Qwen for vision tasks</summary>
