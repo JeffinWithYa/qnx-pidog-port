@@ -1,4 +1,11 @@
 {
+  "overview": {
+    "title": "PiDog and PiCar-X in action on QNX",
+    "note": "See how both robots run local AI agents, receive updates through Mender and use ROS 2 to patrol an orchard together.",
+    "duration": "2:55",
+    "file": "../Hackathon-Submission/PiDog and PiCar-X on QNX - Submission with Walkthroughs.mp4",
+    "youtube": "13ix7YNEkto"
+  },
   "flash": {
     "title": "Flash QNX and connect to Wi-Fi",
     "note": "Choose the Pi 5 image, write the microSD card and set up Wi-Fi before the first boot.",

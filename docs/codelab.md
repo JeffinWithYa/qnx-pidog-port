@@ -11,6 +11,8 @@
 > - Deploy PiDog + PiCar Patrol on your workstation and verify PiDog’s camera feed while the dog stays paused.
 > - Deliver a signed tail-wag setting over the air with Mender, verify the change in C++ and roll it back.
 
+<!-- video:overview -->
+
 <h3 id="overview-step-1">How PiDog works on QNX</h3>
 
 Build one C++17 controller for two environments. On your workstation, a simulated board supplies repeatable sensor samples and accepts the servo commands. On PiDog, the same code reads the sensors, solves the leg geometry and writes calibrated PWM through QNX resource managers. You can follow one foot from a target in millimetres to two joint angles and then to an I²C packet.
