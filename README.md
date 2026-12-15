@@ -1,11 +1,19 @@
 # PiDog on QNX 8
 
 Run a SunFounder PiDog on a Raspberry Pi 5 with a standalone C++17 controller.
-The same code runs against a simulated board on Linux and the QNX I²C, SPI and
-GPIO resource managers on the Pi. The [motion controller](native/dog_motion.cpp)
-turns foot coordinates into hip and knee angles, applies the robot’s calibration
-and sends PWM commands to all twelve servos. A guarded walk checks sonar and
-body tilt before each forward frame.
+The same code runs against a simulated board on Linux and the QNX I²C, SPI
+and GPIO resource managers on the Pi.
+
+**[Start the PiDog codelab](https://jeffinwithya.github.io/qnx-pidog-port/)** · [Watch the hackathon submission on YouTube (2:55)](https://youtu.be/13ix7YNEkto) · [PiCar-X README](https://github.com/JeffinWithYa/qnx-picar-port/blob/main/README.md)
+
+<p align="center">
+  <a href="https://jeffinwithya.github.io/qnx-pidog-port/"><img src="production/media/pidog-overview.gif" width="49%" alt="PiDog walks across a rug toward a wooden reindeer. Open the PiDog codelab."></a>
+  <a href="https://youtu.be/13ix7YNEkto"><img src="codelab/videos/overview.jpg" width="49%" alt="Watch PiDog and PiCar-X in the QNX Global Hackathon submission on YouTube."></a>
+</p>
+
+The [motion controller](native/dog_motion.cpp) turns foot coordinates into hip
+and knee angles, applies the robot’s calibration and sends PWM commands to all
+twelve servos. A guarded walk checks sonar and body tilt before each forward frame.
 
 The [PiDog codelab](https://jeffinwithya.github.io/qnx-pidog-port/) starts with flashing QNX and deploying an AArch64 executable.
 Chapters 1–14 cover sensors, gait generation, multimedia and a C++ IMU
