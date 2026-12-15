@@ -13,6 +13,8 @@ The **QNX port of llama.cpp** runs the model on the Pi’s CPU. Its HTTP server,
 
 ### Step 1. Copy the PiDog agent to the board
 
+<!-- video:llm -->
+
 Chapter 3 installed the C++ controller. This step adds the Python agent, PiDog’s action library and the calibration utility. If you already deployed the mission bundle, go to step 2.
 
 On the **workstation**, open the QNX SDP shell in the repository root. Use Python 3.11 or newer. The [packaging script](../scripts/prepare.py) fetches the [pinned PiDog library](https://github.com/sunfounder/pidog/tree/cee4bff0874641143c1dad101a40ba88897a4c20). Choose a fresh `--output` folder if you rebuild. Paste the whole block together. The `&&` checks stop the transfer if a command fails.

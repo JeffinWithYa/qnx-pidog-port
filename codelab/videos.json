@@ -97,6 +97,13 @@
     "file": "QNX-IMU-Film/PiDog-IMU.mp4",
     "youtube": "NYQizpdk-VI"
   },
+  "llm": {
+    "title": "Run Qwen3.5 on PiDog with llama.cpp",
+    "note": "Trace Qwen’s tool calls in simulation, then watch PiDog sit and wag its tail three times on command.",
+    "duration": "2:43",
+    "file": "PiDog - Run a Local LLM on PiDog (Clean Audio).mp4",
+    "youtube": "hGVoe3oqJEM"
+  },
   "orchard": {
     "title": "PiCar and PiDog on patrol",
     "note": "Watch the real ROS 2 handoff from two angles, then listen for PiDog’s howl.",
