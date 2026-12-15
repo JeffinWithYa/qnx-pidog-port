@@ -1148,6 +1148,8 @@ cd ~/pidog-lab/pidog-qnx &&
 
 ### Step 1. Run the clear and blocked simulations
 
+<!-- video:feedback -->
+
 Give the dog one bounded task. After a fresh touch it should do five push-ups, take up to two forward gait cycles, look around and settle. Before each forward cycle it must obtain at least 30 cm of clearance. On PiDog, run both simulated paths from `~/pidog-lab/pidog-qnx`.
 
 **Sources** [`pidog-native` capstone command](../native/dog_lab.cpp) · [Simulated readings](../native/dog_sim.cpp)
@@ -1229,7 +1231,9 @@ cd ~/pidog-lab/pidog-qnx &&
 2. At `stage=lower`, the front legs bend and the chest dips.
 3. At `stage=raise`, the chest returns to its starting height. The counter advances once. PiDog repeats the dip and rise until `rep=5/5`, then lies down.
 
-[The C++ controller](../native/dog_motion.cpp) keeps the hind leg targets fixed through all five reps. Each dip and rise takes about two seconds together. The controller changes the front leg targets by at most 5° every 50 ms, pauses 350 ms at the bottom and between reps, and holds the first and last raised positions for 500 ms. Compare the five dips you see with the five commands in the log.
+Compare your run with the [push-up video in step 1](#11-combine-touch-range-and-gait-into-one-task-step-1). Each dip and rise on the graph should match one `stage=lower` and `stage=raise` pair in your log.
+
+[The C++ controller](../native/dog_motion.cpp) keeps the hind leg targets fixed through all five reps. Each dip and rise takes about two seconds together. The controller changes the front leg targets by at most 5° every 50 ms, pauses 350 ms at the bottom and between reps, and holds the first and last raised positions for 500 ms.
 
 If the controller stops responding, the dog strains in place or the board loses power, stop the test. Keep clear of the joints and switch off the HAT if it’s still powered. Record the last stage and check power and alignment before continuing. Losing SSH alone doesn’t establish the cause.
 

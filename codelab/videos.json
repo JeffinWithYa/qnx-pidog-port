@@ -90,6 +90,13 @@
     "file": "PiDog - Servo PWM.mp4",
     "youtube": "vpL_snY2K4M"
   },
+  "feedback": {
+    "title": "One tap, five push-ups",
+    "note": "Watch the push-ups from step 4. Match each dip and rise of PiDog’s chest to the graph and the rep counter.",
+    "duration": "0:23",
+    "file": "PiDog - Feedback and Timing.mp4",
+    "youtube": "UdsIEOUZjfc"
+  },
   "imu": {
     "title": "Inside a QNX IMU driver",
     "note": "Trace a sample from the sensor to the client. At 2:12 the film shows an earlier Python probe. Use the C++ command in step 6.",
